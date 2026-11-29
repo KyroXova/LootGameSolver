@@ -165,34 +165,72 @@ def http_bytes(url: str, *, headers: dict[str, str] | None = None) -> bytes:
         raise RuntimeError(f"HTTP {exc.code} downloading {url}: {detail}") from exc
 
 
+def fetch_cfwidget_files(cf_project_id: str) -> list[dict[str, Any]]:
+    """Fetch CurseForge project files from the public CFWidget mirror."""
+    resp = http_json(f"https://api.cfwidget.com/{cf_project_id}")
+    raw_files = resp.get("files", []) if isinstance(resp, dict) else []
+    type_map = {"release": 1, "beta": 2, "alpha": 3}
+    normalized: list[dict[str, Any]] = []
+    for item in raw_files:
+        file_id = int(item["id"])
+        file_name = item.get("name") or item.get("display") or f"file-{file_id}.jar"
+        versions = item.get("versions") or ([item["version"]] if item.get("version") else [])
+        normalized.append(
+            {
+                "id": file_id,
+                "displayName": item.get("display") or file_name,
+                "fileName": file_name,
+                "releaseType": type_map.get(str(item.get("type", "release")).lower(), 1),
+                "gameVersions": versions,
+                "fileDate": item.get("uploaded_at", ""),
+                "downloadUrl": f"https://edge.forgecdn.net/files/{file_id // 1000}/{file_id % 1000}/{urllib.parse.quote(file_name)}",
+            }
+        )
+    normalized.sort(key=lambda entry: entry.get("fileDate", ""))
+    return normalized
+
+
 def fetch_curseforge_files(cf_project_id: str, cf_api_key: str) -> list[dict[str, Any]]:
     """Fetch all files for a CurseForge project in chronological order."""
+    if not cf_api_key:
+        return fetch_cfwidget_files(cf_project_id)
     headers = {"x-api-key": cf_api_key}
     files: list[dict[str, Any]] = []
     index = 0
     page_size = 50
-    while True:
-        url = f"{CF_API_BASE}/mods/{cf_project_id}/files?index={index}&pageSize={page_size}"
-        resp = http_json(url, headers=headers)
-        batch = resp.get("data", []) if isinstance(resp, dict) else []
-        if not batch:
-            break
-        files.extend(batch)
-        pagination = resp.get("pagination", {})
-        total = pagination.get("totalCount", len(files))
-        index += len(batch)
-        if index >= total:
-            break
-    files.sort(key=lambda item: item.get("fileDate", ""))
-    return files
+    try:
+        while True:
+            url = f"{CF_API_BASE}/mods/{cf_project_id}/files?index={index}&pageSize={page_size}"
+            resp = http_json(url, headers=headers)
+            batch = resp.get("data", []) if isinstance(resp, dict) else []
+            if not batch:
+                break
+            files.extend(batch)
+            pagination = resp.get("pagination", {})
+            total = pagination.get("totalCount", len(files))
+            index += len(batch)
+            if index >= total:
+                break
+        files.sort(key=lambda item: item.get("fileDate", ""))
+        return files
+    except RuntimeError as exc:
+        if "HTTP 401" in str(exc) or "HTTP 403" in str(exc):
+            print(f"CurseForge Core API unavailable ({exc}); falling back to CFWidget.", file=sys.stderr)
+            return fetch_cfwidget_files(cf_project_id)
+        raise
 
 
 def fetch_curseforge_changelog(cf_project_id: str, file_id: int, cf_api_key: str) -> str:
     """Fetch and convert a CurseForge file changelog."""
+    if not cf_api_key:
+        return ""
     url = f"{CF_API_BASE}/mods/{cf_project_id}/files/{file_id}/changelog"
-    resp = http_json(url, headers={"x-api-key": cf_api_key})
-    raw = resp.get("data", "") if isinstance(resp, dict) else ""
-    return html_to_markdown(raw)
+    try:
+        resp = http_json(url, headers={"x-api-key": cf_api_key})
+        raw = resp.get("data", "") if isinstance(resp, dict) else ""
+        return html_to_markdown(raw)
+    except RuntimeError:
+        return ""
 
 
 def fetch_github_releases(repo: str, gh_token: str | None) -> list[dict[str, Any]]:
@@ -256,10 +294,16 @@ def find_repo_changelog(version_number: str) -> str:
     changelog_dir = os.path.join(os.getcwd(), "changelog")
     if not os.path.isdir(changelog_dir):
         return ""
-    for entry in sorted(os.listdir(changelog_dir)):
-        if entry.endswith(f"_{version_number}.md") or entry == f"changelog_{version_number}.md":
-            with open(os.path.join(changelog_dir, entry), encoding="utf-8") as fh:
-                return fh.read().strip()
+    candidates = [version_number]
+    base_version = version_number.split("-", 1)[0]
+    if base_version != version_number:
+        candidates.append(base_version)
+    entries = sorted(os.listdir(changelog_dir))
+    for candidate in candidates:
+        for entry in entries:
+            if entry.endswith(f"_{candidate}.md") or entry == f"changelog_{candidate}.md":
+                with open(os.path.join(changelog_dir, entry), encoding="utf-8") as fh:
+                    return fh.read().strip()
     return ""
 
 
@@ -374,9 +418,6 @@ def main() -> int:
     gh_token = os.environ.get("GITHUB_TOKEN", "").strip() or None
     dry_run = os.environ.get("DRY_RUN", "false").lower() == "true"
 
-    if not cf_api_key:
-        print("Missing CURSEFORGE_API_KEY", file=sys.stderr)
-        return 1
     if not mr_token:
         print("Missing MODRINTH_TOKEN", file=sys.stderr)
         return 1
