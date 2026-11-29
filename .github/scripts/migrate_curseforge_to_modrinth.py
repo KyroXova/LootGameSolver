@@ -276,16 +276,25 @@ def download_file_bytes(
     file_name = cf_file.get("fileName", "")
     gh_headers = {"Authorization": f"Bearer {gh_token}"} if gh_token else {}
     for release in gh_releases:
-        tag = release.get("tag_name", "")
         for asset in release.get("assets", []):
-            asset_name = asset.get("name", "")
-            if asset_name == file_name or tag.lstrip("v") == version_number:
+            if asset.get("name", "") == file_name:
                 return http_bytes(asset["browser_download_url"], headers=gh_headers)
+    for release in gh_releases:
+        if release.get("tag_name", "").lstrip("v") != version_number:
+            continue
+        binary_jars = [
+            asset
+            for asset in release.get("assets", [])
+            if asset.get("name", "").endswith(".jar")
+            and not asset.get("name", "").endswith(("-sources.jar", "-javadoc.jar", "-dev.jar"))
+        ]
+        if len(binary_jars) == 1:
+            return http_bytes(binary_jars[0]["browser_download_url"], headers=gh_headers)
     raise RuntimeError(f"No downloadUrl on CurseForge and no matching GitHub asset for {file_name}")
 
 
 def post_modrinth_version(
-    mr_token: str,
+    auth_headers: dict[str, str],
     metadata: dict[str, Any],
     file_name: str,
     jar_bytes: bytes,
@@ -310,14 +319,15 @@ def post_modrinth_version(
     write_part("file", jar_bytes, filename=file_name, content_type="application/java-archive")
     body.write(f"--{boundary}--\r\n".encode("utf-8"))
 
+    req_headers = {
+        "User-Agent": USER_AGENT,
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        **auth_headers,
+    }
     req = urllib.request.Request(
         f"{MR_API_BASE}/version",
         data=body.getvalue(),
-        headers={
-            "User-Agent": USER_AGENT,
-            "Authorization": mr_token,
-            "Content-Type": f"multipart/form-data; boundary={boundary}",
-        },
+        headers=req_headers,
         method="POST",
     )
     try:
@@ -328,7 +338,12 @@ def post_modrinth_version(
         raise RuntimeError(f"Modrinth version upload failed ({exc.code}): {detail}") from exc
 
 
-def sync_project_description(mr_project_id: str, mr_token: str, description_path: str, dry_run: bool) -> None:
+def sync_project_description(
+    mr_project_id: str,
+    auth_headers: dict[str, str],
+    description_path: str,
+    dry_run: bool,
+) -> None:
     """Sync the Markdown project body to Modrinth."""
     if not description_path or not os.path.isfile(description_path):
         return
@@ -342,7 +357,7 @@ def sync_project_description(mr_project_id: str, mr_token: str, description_path
     http_json(
         f"{MR_API_BASE}/project/{mr_project_id}",
         method="PATCH",
-        headers={"Authorization": mr_token},
+        headers=auth_headers,
         payload={"body": body_text},
     )
     print(f"Synced Modrinth project description from {description_path}")
@@ -383,7 +398,7 @@ def main() -> int:
     cf_files = fetch_curseforge_files(cf_project_id, cf_api_key)
     print(f"Found {len(cf_files)} CurseForge files on project {cf_project_id}")
     if not cf_files:
-        sync_project_description(mr_project_id, mr_token, description_path, dry_run)
+        sync_project_description(mr_project_id, mr_headers, description_path, dry_run)
         return 0
 
     gh_releases = fetch_github_releases(gh_repo, gh_token)
@@ -436,13 +451,13 @@ def main() -> int:
             uploaded += 1
             continue
 
-        created = post_modrinth_version(mr_token, metadata, file_name, jar_bytes)
+        created = post_modrinth_version(mr_headers, metadata, file_name, jar_bytes)
         print(f"Uploaded {file_name} -> Modrinth version {created.get('id')} ({version_number})")
         existing_numbers.add(version_number)
         existing_sha512s.add(sha512)
         uploaded += 1
 
-    sync_project_description(mr_project_id, mr_token, description_path, dry_run)
+    sync_project_description(mr_project_id, mr_headers, description_path, dry_run)
     print(f"Migration complete: uploaded={uploaded}, skipped={skipped}")
     return 0
 
