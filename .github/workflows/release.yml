@@ -170,6 +170,13 @@ jobs:
           ./gradlew publishCurseforge -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+      - name: Publish to Modrinth
+        if: needs.check-version.outputs.is_prerelease != 'true'
+        run: |
+          test -n "$MODRINTH_TOKEN" || { echo "Missing MODRINTH_TOKEN secret"; exit 1; }
+          ./gradlew modrinth -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
 
   sync-description:
     needs: [check-version, release]
@@ -179,3 +186,12 @@ jobs:
       release_commit: ${{ needs.check-version.outputs.release_commit_sha }}
     secrets:
       CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+
+  sync-modrinth-description:
+    needs: [check-version, release]
+    if: needs.check-version.outputs.is_prerelease != 'true'
+    uses: ./.github/workflows/sync-modrinth-description.yml
+    with:
+      release_commit: ${{ needs.check-version.outputs.release_commit_sha }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

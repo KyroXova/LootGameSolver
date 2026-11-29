@@ -1,0 +1,51 @@
+name: Synchronize Modrinth description
+
+on:
+  workflow_call:
+    inputs:
+      release_commit:
+        required: true
+        type: string
+    secrets:
+      MODRINTH_TOKEN:
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout release description
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_commit || github.sha }}
+
+      - name: Update Modrinth project description
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT: 'lootgamesolver'
+          DESCRIPTION_FILE: 'Curseforge-desc.md'
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ["MODRINTH_TOKEN"].strip()
+          project = os.environ["MODRINTH_PROJECT"].strip()
+          with open(os.environ["DESCRIPTION_FILE"], encoding="utf-8") as fh:
+              body = fh.read().strip()
+          req = urllib.request.Request(
+              f"https://api.modrinth.com/v2/project/{project}",
+              data=json.dumps({"body": body}).encode("utf-8"),
+              headers={
+                  "User-Agent": "KyroXova/LootGameSolver/sync-modrinth-description",
+                  "Authorization": token,
+                  "Content-Type": "application/json",
+              },
+              method="PATCH",
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(f"Modrinth description sync HTTP {resp.status}")
+          PY
