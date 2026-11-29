@@ -36,9 +36,14 @@ jobs:
           project = os.environ["MODRINTH_PROJECT"].strip()
           with open(os.environ["DESCRIPTION_FILE"], encoding="utf-8") as fh:
               body = fh.read().strip()
+          payload = {
+              "body": body,
+              "client_side": "required",
+              "server_side": "unsupported",
+          }
           req = urllib.request.Request(
               f"https://api.modrinth.com/v2/project/{project}",
-              data=json.dumps({"body": body}).encode("utf-8"),
+              data=json.dumps(payload).encode("utf-8"),
               headers={
                   "User-Agent": "KyroXova/LootGameSolver/sync-modrinth-description",
                   "Authorization": token,
