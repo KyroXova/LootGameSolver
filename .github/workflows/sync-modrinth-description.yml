@@ -38,19 +38,32 @@ jobs:
               body = fh.read().strip()
           payload = {
               "body": body,
+              "environment": "client_only",
               "client_side": "required",
               "server_side": "unsupported",
+          }
+          headers = {
+              "User-Agent": "KyroXova/LootGameSolver/sync-modrinth-description",
+              "Authorization": token,
+              "Content-Type": "application/json",
           }
           req = urllib.request.Request(
               f"https://api.modrinth.com/v2/project/{project}",
               data=json.dumps(payload).encode("utf-8"),
-              headers={
-                  "User-Agent": "KyroXova/LootGameSolver/sync-modrinth-description",
-                  "Authorization": token,
-                  "Content-Type": "application/json",
-              },
+              headers=headers,
               method="PATCH",
           )
           with urllib.request.urlopen(req, timeout=30) as resp:
-              print(f"Modrinth description sync HTTP {resp.status}")
+              print(f"Modrinth v2 description sync HTTP {resp.status}")
+          req_v3 = urllib.request.Request(
+              f"https://api.modrinth.com/v3/project/{project}",
+              data=json.dumps({"environment": "client_only"}).encode("utf-8"),
+              headers=headers,
+              method="PATCH",
+          )
+          try:
+              with urllib.request.urlopen(req_v3, timeout=30) as resp3:
+                  print(f"Modrinth v3 environment sync HTTP {resp3.status}")
+          except Exception as exc:
+              print(f"Modrinth v3 environment note: {exc}")
           PY
