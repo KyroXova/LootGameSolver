@@ -1,0 +1,24 @@
+name: Migrate CurseForge to Modrinth
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Migrate CurseForge versions and description to Modrinth
+        env:
+          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURSEFORGE_PROJECT_ID: '1654587'
+          MODRINTH_PROJECT: 'lootgamesolver'
+          DESCRIPTION_FILE: 'Curseforge-desc.md'
+        run: python3 .github/scripts/migrate_curseforge_to_modrinth.py

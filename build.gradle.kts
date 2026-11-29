@@ -24,7 +24,7 @@ val verifyReleaseContent by tasks.registering {
     }
 }
 tasks.named("check") { dependsOn(verifyReleaseContent) }
-tasks.matching { it.name == "publishCurseforge" }.configureEach {
+tasks.matching { it.name == "publishCurseforge" || it.name == "modrinth" }.configureEach {
     dependsOn("check")
     dependsOn("bundledBaritoneJar")
 }
