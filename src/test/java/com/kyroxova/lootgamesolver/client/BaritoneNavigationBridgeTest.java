@@ -90,4 +90,12 @@ public class BaritoneNavigationBridgeTest {
         process.recent = new Goal();
         assertFalse(BaritoneNavigationBridge.completedAt(process, Process.class, goal, Goal.class, 4, 8, 12));
     }
+
+    @Test
+    public void surfaceOnlyRequiresSkyVisibilityAndDisabledCaveMode() {
+        assertTrue(BaritoneNavigationBridge.shouldUseSurfaceOnly(false, true));
+        assertFalse(BaritoneNavigationBridge.shouldUseSurfaceOnly(false, false));
+        assertFalse(BaritoneNavigationBridge.shouldUseSurfaceOnly(true, true));
+        assertFalse(BaritoneNavigationBridge.shouldUseSurfaceOnly(true, false));
+    }
 }

@@ -126,7 +126,18 @@ public final class BaritoneNavigationBridge {
     }
 
     public Start startHorizontal(int x, int z) {
-        return start(x, 0, z, 2, false, false, true, !LootGameSolverConfig.caveMode);
+        Minecraft mc = Minecraft.getMinecraft();
+        boolean canSeeSky = mc != null && mc.theWorld != null
+            && mc.thePlayer != null
+            && mc.theWorld.canBlockSeeTheSky(
+                (int) Math.floor(mc.thePlayer.posX),
+                (int) Math.floor(mc.thePlayer.boundingBox.minY),
+                (int) Math.floor(mc.thePlayer.posZ));
+        return start(x, 0, z, 2, false, false, true, shouldUseSurfaceOnly(LootGameSolverConfig.caveMode, canSeeSky));
+    }
+
+    public static boolean shouldUseSurfaceOnly(boolean caveMode, boolean canSeeSky) {
+        return !caveMode && canSeeSky;
     }
 
     public void disablePlacement() {

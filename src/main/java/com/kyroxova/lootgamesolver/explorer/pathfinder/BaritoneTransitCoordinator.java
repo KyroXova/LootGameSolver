@@ -31,6 +31,11 @@ public final class BaritoneTransitCoordinator {
     private int surfaceWait;
     private int surfaceStallTicks;
     private double surfaceLastX, surfaceLastY, surfaceLastZ;
+    private int structureStallTicks;
+    private double structureLastX, structureLastY, structureLastZ;
+    private int searchStallTicks;
+    private double searchLastX, searchLastY, searchLastZ;
+    private int preRouteFailures;
     private int[] surfaceGoal;
     public boolean returnSolved;
     public int returnWait;
@@ -64,6 +69,9 @@ public final class BaritoneTransitCoordinator {
         surfaceWaiting = false;
         surfaceWait = 0;
         surfaceStallTicks = 0;
+        structureStallTicks = 0;
+        searchStallTicks = 0;
+        preRouteFailures = 0;
         surfaceGoal = null;
         returnSolved = false;
         returnWait = 0;
@@ -118,9 +126,10 @@ public final class BaritoneTransitCoordinator {
     private static int[] findSurfaceGoal(Minecraft mc, int skip) {
         int px = (int) Math.floor(mc.thePlayer.posX), pz = (int) Math.floor(mc.thePlayer.posZ);
         int[] found = null;
-        for (int radius = 2; radius <= 16 && found == null; radius += 2) {
-            for (int dx = -radius; dx <= radius && found == null; dx += 2) {
-                for (int dz = -radius; dz <= radius && found == null; dz += 2) {
+        for (int radius = 2; radius <= 32 && found == null; radius += radius < 16 ? 2 : 4) {
+            int step = radius <= 16 ? 2 : 4;
+            for (int dx = -radius; dx <= radius && found == null; dx += step) {
+                for (int dz = -radius; dz <= radius && found == null; dz += step) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                     int x = px + dx, z = pz + dz;
                     if (!mc.theWorld.blockExists(x, 64, z)) continue;
@@ -384,9 +393,42 @@ public final class BaritoneTransitCoordinator {
                 return true;
             }
         }
-        if (searchHandoff) advanceSearchHandoff(mc, explorer);
-        else if (explorer.baritoneNavigation.state() != BaritoneNavigationBridge.State.RUNNING)
+        if (searchHandoff) {
+            searchStallTicks = 0;
+            advanceSearchHandoff(mc, explorer);
+        } else if (explorer.baritoneNavigation.state() != BaritoneNavigationBridge.State.RUNNING) {
+            searchStallTicks = 0;
             advanceStoppedSearchMove(mc, explorer);
+        } else {
+            double sdx = mc.thePlayer.posX - searchLastX;
+            double sdy = mc.thePlayer.posY - searchLastY;
+            double sdz = mc.thePlayer.posZ - searchLastZ;
+            if (sdx * sdx + sdy * sdy + sdz * sdz >= 0.25D) {
+                searchLastX = mc.thePlayer.posX;
+                searchLastY = mc.thePlayer.posY;
+                searchLastZ = mc.thePlayer.posZ;
+                searchStallTicks = 0;
+            } else {
+                searchStallTicks = surfaceIdleTicks(
+                    searchStallTicks,
+                    explorer.baritoneNavigation.isMining() || explorer.baritoneNavigation.isBreaking());
+            }
+            if (searchStallTicks >= 160) {
+                explorer.baritoneNavigation.stop();
+                searchStallTicks = 0;
+                int px = (int) Math.floor(mc.thePlayer.posX);
+                int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
+                int pz = (int) Math.floor(mc.thePlayer.posZ);
+                if (!LootGameSolverConfig.caveMode && !mc.theWorld.canBlockSeeTheSky(px, py, pz)
+                    && beginSurfaceExit(mc, explorer, false)) {
+                    searchMove = false;
+                    return true;
+                }
+                explorer.rotateSearch(mc);
+                queueNextSearchLeg(explorer);
+                explorer.status = "Search stalled; picking a new direction";
+            }
+        }
         return true;
     }
 
@@ -476,35 +518,72 @@ public final class BaritoneTransitCoordinator {
             explorer.baritoneNavigation.stop();
             structureMove = false;
             preRouting = false;
+            structureStallTicks = 0;
+            preRouteFailures = 0;
             explorer.stop(mc, "Arrived at LootGame; opening puzzle");
             explorer.knownStructure = arrivedAt;
             explorer.puzzleArrivalPending = true;
         } else if (preRouting && explorer.target != null) {
             advanceStructurePreRouting(mc, explorer);
+            if (structureMove && checkStructureStall(mc, explorer)) recoverStalledStructureMove(mc, explorer);
         } else if (explorer.baritoneNavigation.state() != BaritoneNavigationBridge.State.RUNNING) {
-            explorer.baritoneNavigation.stop();
-            structureMove = false;
-            preRouting = false;
-            if (explorer.target != null && ++routeFailures <= 3) {
-                explorer.routeToStructure(mc);
-            } else {
-                routeFailures = 0;
-                if (explorer.target != null && LootGameSolverConfig.staircaseEnabled
-                    && explorer.selectDigEntrance(mc)) {
-                    explorer.walking = true;
-                    explorer.searching = false;
-                } else {
-                    explorer.target = null;
-                    explorer.rotateSearch(mc);
-                    searchMove = true;
-                    searchNext = true;
-                    searchHandoff = true;
-                    handoffTicks = 0;
-                    explorer.status = "Exploring for structures";
-                }
-            }
+            recoverStalledStructureMove(mc, explorer);
+        } else if (checkStructureStall(mc, explorer)) {
+            recoverStalledStructureMove(mc, explorer);
         }
         return true;
+    }
+
+    private boolean checkStructureStall(Minecraft mc, Explorer explorer) {
+        double dx = mc.thePlayer.posX - structureLastX;
+        double dy = mc.thePlayer.posY - structureLastY;
+        double dz = mc.thePlayer.posZ - structureLastZ;
+        if (dx * dx + dy * dy + dz * dz >= 0.25D) {
+            structureLastX = mc.thePlayer.posX;
+            structureLastY = mc.thePlayer.posY;
+            structureLastZ = mc.thePlayer.posZ;
+            structureStallTicks = 0;
+            return false;
+        }
+        structureStallTicks = surfaceIdleTicks(
+            structureStallTicks,
+            explorer.baritoneNavigation.isMining() || explorer.baritoneNavigation.isBreaking());
+        return structureStallTicks >= 160;
+    }
+
+    private void recoverStalledStructureMove(Minecraft mc, Explorer explorer) {
+        explorer.baritoneNavigation.stop();
+        structureMove = false;
+        preRouting = false;
+        structureStallTicks = 0;
+        preRouteFailures = 0;
+        if (explorer.target != null && ++routeFailures <= 3) {
+            if (explorer.insideDungeonRoom(mc) && explorer.startRoomExitSearch(mc)) return;
+            BaritoneNavigationBridge.Start direct = explorer.baritoneNavigation
+                .startStructureApproach(explorer.target.xCoord, explorer.target.yCoord, explorer.target.zCoord);
+            if (direct == BaritoneNavigationBridge.Start.STARTED) {
+                structureMove = true;
+                explorer.walking = true;
+                explorer.searching = false;
+                explorer.status = "Rerouting to LootGame";
+                return;
+            }
+            explorer.routeToStructure(mc);
+            return;
+        }
+        routeFailures = 0;
+        if (explorer.target != null && LootGameSolverConfig.staircaseEnabled && explorer.selectDigEntrance(mc)) {
+            explorer.walking = true;
+            explorer.searching = false;
+        } else {
+            explorer.target = null;
+            explorer.rotateSearch(mc);
+            searchMove = true;
+            searchNext = true;
+            searchHandoff = true;
+            handoffTicks = 0;
+            explorer.status = "Exploring for structures";
+        }
     }
 
     private void advanceStructurePreRouting(Minecraft mc, Explorer explorer) {
@@ -513,6 +592,7 @@ public final class BaritoneTransitCoordinator {
             mc.thePlayer.posZ - explorer.target.zCoord - 0.5D);
         if (hDist <= 6.0D || explorer.baritoneNavigation.completed()) {
             preRouting = false;
+            preRouteFailures = 0;
             explorer.baritoneNavigation.stop();
             if (mc.thePlayer.isInWater() && explorer.findDryEntrance(mc)) {
                 structureMove = false;
@@ -533,7 +613,13 @@ public final class BaritoneTransitCoordinator {
                 explorer.routeToStructure(mc);
             }
         } else if (explorer.baritoneNavigation.state() != BaritoneNavigationBridge.State.RUNNING) {
-            explorer.baritoneNavigation.startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
+            if (++preRouteFailures > 3) {
+                preRouting = false;
+                preRouteFailures = 0;
+                recoverStalledStructureMove(mc, explorer);
+            } else {
+                explorer.baritoneNavigation.startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
+            }
         }
     }
 

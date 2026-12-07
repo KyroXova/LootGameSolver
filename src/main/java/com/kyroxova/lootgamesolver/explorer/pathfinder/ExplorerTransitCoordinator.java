@@ -186,11 +186,15 @@ public class ExplorerTransitCoordinator {
     public void routeToStructure(Minecraft mc, Explorer explorer) {
         if (explorer.target == null || mc == null || mc.thePlayer == null || mc.theWorld == null) return;
         explorer.rememberBaritoneReturnPoint(mc);
+        int px = (int) Math.floor(mc.thePlayer.posX);
+        int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
+        int pz = (int) Math.floor(mc.thePlayer.posZ);
+        boolean canSeeSky = mc.theWorld.canBlockSeeTheSky(px, py, pz);
         double playerY = mc.thePlayer.boundingBox.minY;
         double horizontal = Math.hypot(
             mc.thePlayer.posX - explorer.target.xCoord - 0.5D,
             mc.thePlayer.posZ - explorer.target.zCoord - 0.5D);
-        if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D)) {
+        if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D && canSeeSky)) {
             BaritoneNavigationBridge.Start start = explorer.baritoneNavigation
                 .startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
             if (start == BaritoneNavigationBridge.Start.STARTED) {
