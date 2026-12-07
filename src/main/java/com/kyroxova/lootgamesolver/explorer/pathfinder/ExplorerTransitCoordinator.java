@@ -194,10 +194,14 @@ public class ExplorerTransitCoordinator {
         double horizontal = Math.hypot(
             mc.thePlayer.posX - explorer.target.xCoord - 0.5D,
             mc.thePlayer.posZ - explorer.target.zCoord - 0.5D);
+        if (shouldExitToSurfaceBeforeStructure(LootGameSolverConfig.caveMode, canSeeSky, horizontal)
+            && explorer.baritoneCoordinator.beginSurfaceExitForTarget(mc, explorer)) {
+            return;
+        }
         if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D && canSeeSky)) {
             BaritoneNavigationBridge.Start start = explorer.baritoneNavigation
                 .startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
-            if (start == BaritoneNavigationBridge.Start.STARTED) {
+            if (start == BaritoneNavigationBridge.Start.STARTED || start == BaritoneNavigationBridge.Start.BUSY) {
                 explorer.baritoneCoordinator.structureMove = true;
                 explorer.baritoneCoordinator.preRouting = true;
                 explorer.walking = true;
@@ -208,7 +212,8 @@ public class ExplorerTransitCoordinator {
         }
         BaritoneNavigationBridge.Start baritoneStart = explorer.baritoneNavigation
             .startStructureApproach(explorer.target.xCoord, explorer.target.yCoord, explorer.target.zCoord);
-        if (baritoneStart == BaritoneNavigationBridge.Start.STARTED) {
+        if (baritoneStart == BaritoneNavigationBridge.Start.STARTED
+            || baritoneStart == BaritoneNavigationBridge.Start.BUSY) {
             explorer.baritoneCoordinator.structureMove = true;
             explorer.baritoneCoordinator.preRouting = false;
             explorer.walking = true;
@@ -226,6 +231,11 @@ public class ExplorerTransitCoordinator {
         if (explorer.walking) {
             explorer.status = "Walking to LootGame";
         }
+    }
+
+    public static boolean shouldExitToSurfaceBeforeStructure(boolean caveMode, boolean canSeeSky,
+        double horizontalDistance) {
+        return !caveMode && !canSeeSky && horizontalDistance > 16.0D;
     }
 
     public void toggle(Minecraft mc, Explorer explorer) {

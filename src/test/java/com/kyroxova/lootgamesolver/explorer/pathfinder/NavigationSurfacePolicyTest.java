@@ -47,4 +47,12 @@ public class NavigationSurfacePolicyTest {
         assertFalse(ExplorerRouteFollower.canJumpWithHeadroom(false, false));
         assertTrue(ExplorerRouteFollower.canJumpWithHeadroom(false, true));
     }
+
+    @Test
+    public void exitsToSurfaceFirstWhenUndergroundWithDistantTarget() {
+        assertTrue(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, false, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, true, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(true, false, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, false, 10.0D));
+    }
 }

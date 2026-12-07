@@ -37,6 +37,7 @@ public final class BaritoneTransitCoordinator {
     private double searchLastX, searchLastY, searchLastZ;
     private int preRouteFailures;
     private int[] surfaceGoal;
+    private net.minecraft.tileentity.TileEntity surfaceResumeTarget;
     public boolean returnSolved;
     public int returnWait;
     public int[] returnPoint;
@@ -73,6 +74,7 @@ public final class BaritoneTransitCoordinator {
         searchStallTicks = 0;
         preRouteFailures = 0;
         surfaceGoal = null;
+        surfaceResumeTarget = null;
         returnSolved = false;
         returnWait = 0;
         returnPoint = null;
@@ -120,6 +122,13 @@ public final class BaritoneTransitCoordinator {
         explorer.walking = true;
         explorer.searching = false;
         explorer.status = "Finding a safe route to the surface";
+        return true;
+    }
+
+    public boolean beginSurfaceExitForTarget(Minecraft mc, Explorer explorer) {
+        net.minecraft.tileentity.TileEntity savedTarget = explorer == null ? null : explorer.target;
+        if (!beginSurfaceExit(mc, explorer, false)) return false;
+        surfaceResumeTarget = savedTarget;
         return true;
     }
 
@@ -321,7 +330,13 @@ public final class BaritoneTransitCoordinator {
                 resumeSearch = false;
                 returnPoint = null;
                 returnWorld = null;
-                explorer.continueProgressiveSearch(mc, returnSolved);
+                if (surfaceResumeTarget != null) {
+                    explorer.target = surfaceResumeTarget;
+                    surfaceResumeTarget = null;
+                    explorer.routeToStructure(mc);
+                } else {
+                    explorer.continueProgressiveSearch(mc, returnSolved);
+                }
             }
             return true;
         }
@@ -562,6 +577,15 @@ public final class BaritoneTransitCoordinator {
         preRouteFailures = 0;
         if (explorer.target != null && ++routeFailures <= 3) {
             if (explorer.insideDungeonRoom(mc) && explorer.startRoomExitSearch(mc)) return;
+            int px = (int) Math.floor(mc.thePlayer.posX);
+            int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
+            int pz = (int) Math.floor(mc.thePlayer.posZ);
+            double hDist = Math.hypot(
+                mc.thePlayer.posX - explorer.target.xCoord - 0.5D,
+                mc.thePlayer.posZ - explorer.target.zCoord - 0.5D);
+            if (!LootGameSolverConfig.caveMode && !mc.theWorld.canBlockSeeTheSky(px, py, pz)
+                && hDist > 16.0D
+                && beginSurfaceExitForTarget(mc, explorer)) return;
             BaritoneNavigationBridge.Start direct = explorer.baritoneNavigation
                 .startStructureApproach(explorer.target.xCoord, explorer.target.yCoord, explorer.target.zCoord);
             if (direct == BaritoneNavigationBridge.Start.STARTED) {
