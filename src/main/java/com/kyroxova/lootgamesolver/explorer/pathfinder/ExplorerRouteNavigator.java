@@ -16,9 +16,17 @@ import com.kyroxova.lootgamesolver.explorer.trail.FoliagePolicy;
 
 public class ExplorerRouteNavigator {
 
+    private int chestPitJumpTicks;
+    private boolean chestPitJumpTimedOut;
+
     public boolean handleReturnAndExitRecovery(Minecraft mc, Explorer explorer) {
         if (handleSurfaceExitArrival(mc, explorer) || handleChestPitEscapeComplete(mc, explorer)) return true;
-        if (explorer.returning && isRewardChestPit(mc) && jumpOutOfRewardPit(mc, explorer)) return true;
+        if (!isRewardChestPit(mc)) {
+            chestPitJumpTimedOut = false;
+            chestPitJumpTicks = 0;
+        }
+        if (explorer.returning && !chestPitJumpTimedOut && isRewardChestPit(mc) && jumpOutOfRewardPit(mc, explorer))
+            return true;
         if (explorer.exitRecoveryTicks > 0) {
             if (--explorer.exitRecoveryTicks == 0) startOpenExitRecoverySearch(mc, explorer);
             return true;
@@ -172,8 +180,7 @@ public class ExplorerRouteNavigator {
     }
 
     private static boolean tryHandlePreStepChecks(Minecraft mc, Explorer explorer, int[] next, int px, int py, int pz) {
-        if (explorer.returning && explorer.roomExitCrossing
-            && mc.thePlayer.onGround
+        if (explorer.returning && mc.thePlayer.onGround
             && Math.abs(next[0] - px) + Math.abs(next[2] - pz) <= 1
             && explorer.clearRoomExitObstruction(mc, next, px, py, pz)) return true;
         if (!explorer.returning && explorer.trail.target != null && mc.thePlayer.onGround) {
@@ -425,7 +432,8 @@ public class ExplorerRouteNavigator {
             && explorer.navigationInput != null) {
             double targetSurface = ExplorerTerrain.walkSurfaceY(mc.theWorld, next[0], next[1], next[2]);
             double rise = targetSurface >= 0D ? targetSurface - mc.thePlayer.boundingBox.minY : (double) (next[1] - py);
-            if (targetSurface >= 0D && rise > 0.55D && rise <= 1.001D) explorer.navigationInput.hop = true;
+            boolean headroom = ExplorerTerrain.passable(mc.theWorld, px, py + 2, pz);
+            if (headroom && targetSurface >= 0D && rise > 0.55D && rise <= 1.001D) explorer.navigationInput.hop = true;
             explorer.navigationInput.forward = 1.0F;
         }
         if (explorer.stalled >= 14 && mc.thePlayer.onGround
@@ -450,8 +458,10 @@ public class ExplorerRouteNavigator {
 
     private static boolean tryStalledRoomExitClimb(Minecraft mc, Explorer explorer, int[] next, int py, double dx,
         double dz, double distance) {
+        int px = (int) Math.floor(mc.thePlayer.posX), pz = (int) Math.floor(mc.thePlayer.posZ);
         if (!explorer.returning || !explorer.roomExitCrossing
             || !mc.thePlayer.onGround
+            || !ExplorerTerrain.passable(mc.theWorld, px, py + 2, pz)
             || next[1] != py + 1
             || distance >= 1.8D
             || distance <= 0.02D
@@ -515,6 +525,14 @@ public class ExplorerRouteNavigator {
 
     public boolean jumpOutOfRewardPit(Minecraft mc, Explorer explorer) {
         if (explorer.navigationInput == null || mc.thePlayer == null || mc.theWorld == null) return false;
+        if (++chestPitJumpTicks > 40) {
+            chestPitJumpTicks = 0;
+            chestPitJumpTimedOut = true;
+            if (!explorer.startChestPitReturn(mc, explorer.resumeSearchAfterReturn)) {
+                explorer.baritoneCoordinator.beginSurfaceExit(mc, explorer, explorer.resumeSearchAfterReturn);
+            }
+            return false;
+        }
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int z = (int) Math.floor(mc.thePlayer.posZ);
         int nearest = explorer.trail.points.nearestIndex(x, y, z, 128);

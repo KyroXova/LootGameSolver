@@ -235,6 +235,7 @@ public class Explorer {
     }
 
     public boolean pausedForControl;
+    public boolean automationPaused;
     public boolean inventoryMaintenance;
 
     public void setInventoryMaintenance(boolean active) {
@@ -328,7 +329,9 @@ public class Explorer {
     }
 
     public void pauseAutomation(boolean paused) {
+        automationPaused = paused;
         baritoneNavigation.setPaused(paused);
+        if (paused) camera.clear();
         if (paused && navigationInput != null) {
             navigationInput.forward = 0;
             navigationInput.sideways = 0;
@@ -387,22 +390,26 @@ public class Explorer {
         baritoneCoordinator.reset();
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int z = (int) Math.floor(mc.thePlayer.posZ);
-        if (solved && BaritoneTransitCoordinator
-            .needsSurfaceExit(insideDungeonRoom(mc), mc.theWorld.canBlockSeeTheSky(x, y, z))) {
+        if (solved && shouldPreferBaritoneSurfaceExit(insideDungeonRoom(mc), mc.theWorld.canBlockSeeTheSky(x, y, z))) {
             route.clear();
             returning = false;
             digging = false;
             returnDigging = false;
+            if (baritoneCoordinator.beginSurfaceExit(mc, this, true)) {
+                return;
+            }
             if (insideDungeonRoom(mc) && startRoomExitSearch(mc)) {
                 return;
             }
-            if (!baritoneCoordinator.beginSurfaceExit(mc, this)) {
-                if (LootGameSolverConfig.staircaseEnabled && beginDiggingToSurface(mc)) return;
-                stop(mc, "No safe surface destination found");
-            }
+            if (LootGameSolverConfig.staircaseEnabled && beginDiggingToSurface(mc)) return;
+            stop(mc, "No safe surface destination found");
             return;
         }
         continueProgressiveSearch(mc, solved);
+    }
+
+    public static boolean shouldPreferBaritoneSurfaceExit(boolean insideRoom, boolean canSeeSky) {
+        return BaritoneTransitCoordinator.needsSurfaceExit(insideRoom, canSeeSky);
     }
 
     public void retryExitLater(Minecraft mc) {
@@ -580,8 +587,16 @@ public class Explorer {
         return StatusText.explorer(message);
     }
 
+    public static boolean cameraSteeringAllowed(boolean automationPaused, boolean inventoryMaintenance) {
+        return !automationPaused && !inventoryMaintenance;
+    }
+
     public void renderCamera(Minecraft mc) {
-        if (inventoryMaintenance || mc.thePlayer == null || mc.theWorld == null) return;
+        if (!cameraSteeringAllowed(automationPaused, inventoryMaintenance) || mc.thePlayer == null
+            || mc.theWorld == null) {
+            if (automationPaused) camera.clear();
+            return;
+        }
         boolean baritoneActive = baritoneCoordinator.active()
             || baritoneNavigation.state() == BaritoneNavigationBridge.State.RUNNING;
         boolean attacking = mc.gameSettings != null && GameSettings.isKeyDown(mc.gameSettings.keyBindAttack);

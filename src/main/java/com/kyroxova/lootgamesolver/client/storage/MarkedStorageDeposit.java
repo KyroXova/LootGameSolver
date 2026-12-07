@@ -36,10 +36,11 @@ public final class MarkedStorageDeposit {
     private final Map<String, List<ItemStack>> rejectedTypesByTarget;
     private final boolean[] attempted;
     private int currentTargetIndex = -1;
-    private int wait, oldSlot = -1, moved;
     private StorageTarget opening;
     private StorageTarget approach;
     private final BaritoneNavigationBridge navigation = new BaritoneNavigationBridge();
+    private final StorageScreenWait screenWait = new StorageScreenWait();
+    private int wait, oldSlot = -1, moved;
     private int approachTicks, approachRetries, lastApproachIndex = -1;
     private int aimIndex = -1, aimTicks;
     private IInventory inventory;
@@ -61,11 +62,10 @@ public final class MarkedStorageDeposit {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.thePlayer == null
-            || mc.theWorld != world
-            || mc.playerController == null
-            || mc.thePlayer.inventory.getItemStack() != null
-            || mc.thePlayer.hurtTime > 0) return Result.FAILED;
+        if (mc == null || mc.theWorld != world) return Result.FAILED;
+        StorageScreenWait.State ready = screenWait.checkPreconditions(mc, transfer == null);
+        if (ready != StorageScreenWait.State.CLEAR)
+            return ready == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
         if (approach != null) {
             Result approachResult = tickApproach(mc);
             if (approachResult != null) return approachResult;
@@ -75,8 +75,9 @@ public final class MarkedStorageDeposit {
             Result openingResult = tickOpening(mc);
             if (openingResult != null) return openingResult;
         }
-        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer)
-            return Result.FAILED;
+        StorageScreenWait.State closed = screenWait.waitScreenClosed(mc);
+        if (closed != StorageScreenWait.State.CLEAR)
+            return closed == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
         return selectAndOpenNextTarget(mc);
     }
 
@@ -163,7 +164,7 @@ public final class MarkedStorageDeposit {
             if (candidate == null || pos == null) continue;
             double distance = mc.thePlayer.getDistanceSq(pos[0], pos[1], pos[2]);
             if (distance > 6.25D) {
-                if (distance <= 64D && approach(target, pos)) return Result.WORKING;
+                if (distance <= 256D && approach(target, pos)) return Result.WORKING;
                 continue;
             }
             int empty = findInteractionHotbarSlot(mc, target);
@@ -198,20 +199,27 @@ public final class MarkedStorageDeposit {
             if (mc.thePlayer.inventory.getStackInSlot(i) == null) return i;
         }
         if (target.entity != null || mc.thePlayer.isSneaking()) return -1;
-        net.minecraft.block.Block block = world.getBlock(target.x, target.y, target.z);
-        if (!(block instanceof net.minecraft.block.BlockChest) && !"cpw.mods.ironchest.BlockIronChest".equals(
-            block.getClass()
-                .getName()))
-            return -1;
         for (int i = 0; i < 9; i++) {
-            net.minecraft.item.ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-            if (stack != null && (stack.getItem()
-                .getClass() == net.minecraft.item.Item.class
-                || stack.getItem()
-                    .getClass() == net.minecraft.item.ItemBlock.class))
-                return i;
+            if (isSafeChestOpener(mc.thePlayer.inventory.getStackInSlot(i))) return i;
         }
         return -1;
+    }
+
+    public static boolean isSafeChestOpener(ItemStack stack) {
+        if (stack == null) return true;
+        if (stack.getItem() == null || stack.isItemStackDamageable() || InventoryProtection.bag(stack)) return false;
+        net.minecraft.item.Item item = stack.getItem();
+        if (item instanceof net.minecraft.item.ItemTool || item instanceof net.minecraft.item.ItemSword
+            || item instanceof net.minecraft.item.ItemHoe
+            || item instanceof net.minecraft.item.ItemBow
+            || item instanceof net.minecraft.item.ItemBucket
+            || item instanceof net.minecraft.item.ItemBucketMilk) return false;
+        String name = item.getClass()
+            .getName()
+            .toLowerCase(java.util.Locale.ROOT);
+        if (name.contains("wrench") || name.contains("crowbar") || name.contains("screwdriver")) return false;
+        return item.getClass() == net.minecraft.item.Item.class || item.getClass() == net.minecraft.item.ItemBlock.class
+            || item instanceof net.minecraft.item.ItemFood;
     }
 
     private Result tryOpenTarget(Minecraft mc, int bestIndex, StorageTarget target, IInventory candidate, double[] pos,

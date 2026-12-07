@@ -19,4 +19,21 @@ public class MarkedStorageDepositTest {
         assertTrue(MarkedStorageDeposit.vanillaChestSizes(marked, doubled, true));
         assertFalse(MarkedStorageDeposit.vanillaChestSizes(marked, new InventoryBasic("other", false, 9), true));
     }
+
+    @Test
+    public void allowsSafeChestOpenersAndRejectsUnsafeTools() {
+        assertTrue(MarkedStorageDeposit.isSafeChestOpener(null));
+        assertTrue(
+            MarkedStorageDeposit.isSafeChestOpener(new net.minecraft.item.ItemStack(new net.minecraft.item.Item())));
+        assertTrue(
+            MarkedStorageDeposit
+                .isSafeChestOpener(new net.minecraft.item.ItemStack(new net.minecraft.item.ItemFood(4, false))));
+        assertFalse(
+            MarkedStorageDeposit.isSafeChestOpener(
+                new net.minecraft.item.ItemStack(
+                    new net.minecraft.item.ItemPickaxe(net.minecraft.item.Item.ToolMaterial.IRON) {})));
+        assertFalse(
+            MarkedStorageDeposit.isSafeChestOpener(
+                new net.minecraft.item.ItemStack(new net.minecraft.item.ItemBucket(net.minecraft.init.Blocks.air))));
+    }
 }

@@ -43,6 +43,7 @@ public final class SolverSession {
     private int remainingClicksForActiveAction = 0;
     private boolean sudokuReverseClick;
     private boolean interactionPending;
+    private boolean inventorySpaceNeeded;
     private int sudokuPreviousSlot = -1;
     private int sudokuAutomaticSlot = -1;
     private final InventoryToolTransfer sudokuTransfer = new InventoryToolTransfer();
@@ -67,6 +68,14 @@ public final class SolverSession {
 
     public void invalidateDormantCache() {
         bridge.invalidateDormantCache();
+    }
+
+    public boolean needsInventorySpace() {
+        return inventorySpaceNeeded;
+    }
+
+    public void clearInventorySpaceNeeded() {
+        inventorySpaceNeeded = false;
     }
 
     public void start(ActionPlanner.Mode requestedMode) {
@@ -137,6 +146,7 @@ public final class SolverSession {
 
         if (activeAction == null || isActionComplete(currentSnapshot)) {
             interactionPending = false;
+            inventorySpaceNeeded = false;
             advanceAuto(currentSnapshot);
         } else {
             send(currentSnapshot);
@@ -153,6 +163,7 @@ public final class SolverSession {
                 activeAction = null;
                 sudokuValueBeforeClick = -1;
                 interactionPending = false;
+                inventorySpaceNeeded = false;
                 lastActionAt = 0L;
             }
             sudokuPuzzleSignature = signature;
@@ -177,6 +188,7 @@ public final class SolverSession {
         lastSnapshotSignature = null;
         sudokuValueBeforeClick = -1;
         interactionPending = false;
+        inventorySpaceNeeded = false;
         lastActionAt = 0L;
         remainingClicksForActiveAction = 0;
         sudokuReverseClick = false;
@@ -390,6 +402,7 @@ public final class SolverSession {
             if (decision == ActionAckWatchdog.Decision.SEND) {
                 // Advance a multi-click number cycle only after the visible digit changes.
                 interactionPending = false;
+                inventorySpaceNeeded = false;
             } else if (decision == ActionAckWatchdog.Decision.WAIT) {
                 status = "Waiting: Board";
                 return;
@@ -421,7 +434,10 @@ public final class SolverSession {
 
     private boolean prepareEmptyHand(Minecraft mc) {
         if (mc == null || mc.thePlayer == null || mc.playerController == null) return false;
-        if (mc.thePlayer.getHeldItem() == null) return true;
+        if (mc.thePlayer.getHeldItem() == null) {
+            inventorySpaceNeeded = false;
+            return true;
+        }
         int emptyHotbar = -1;
         for (int slot = 0; slot < 9 && emptyHotbar < 0; slot++) {
             if (mc.thePlayer.inventory.getStackInSlot(slot) == null) emptyHotbar = slot;
@@ -431,6 +447,7 @@ public final class SolverSession {
             sudokuAutomaticSlot = emptyHotbar;
             mc.thePlayer.inventory.currentItem = emptyHotbar;
             mc.playerController.updateController();
+            inventorySpaceNeeded = false;
             return true;
         }
         int empty = -1;
@@ -446,11 +463,13 @@ public final class SolverSession {
             if (sudokuPreviousSlot < 0) sudokuPreviousSlot = mc.thePlayer.inventory.currentItem;
             if (sudokuTransfer.clearHotbar(mc, slot, empty)) {
                 sudokuAutomaticSlot = slot;
+                inventorySpaceNeeded = false;
                 status = "Preparing an empty hand for puzzle";
                 return false;
             }
         }
         status = "Make an empty hotbar slot to solve the puzzle";
+        inventorySpaceNeeded = true;
         return false;
     }
 
@@ -461,6 +480,12 @@ public final class SolverSession {
                 && snapshot.sudokuPlayerValues[activeAction.position.y][activeAction.position.x] == activeAction.value;
         }
         return bridge.actionComplete(snapshot, activeAction);
+    }
+
+    public boolean requiresSneak() {
+        return game == MiniGame.SUDOKU && activeAction != null
+            && activeAction.type == SolverAction.Type.SET_VALUE
+            && sudokuReverseClick;
     }
 
     public void cancel(String reason) {
@@ -478,6 +503,7 @@ public final class SolverSession {
         bridge.resetGameOfLightPendingAction();
         puzzleIdentity.clear();
         interactionPending = false;
+        inventorySpaceNeeded = false;
         lastActionAt = 0L;
         mode = null;
         activeAction = null;

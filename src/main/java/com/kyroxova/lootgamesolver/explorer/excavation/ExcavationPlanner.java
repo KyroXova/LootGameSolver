@@ -168,12 +168,14 @@ public final class ExcavationPlanner {
         if (!mc.thePlayer.onGround) return ++settlingTicks <= 40;
         settlingTicks = 0;
         updateRoofEscapeAndTrail(mc, explorer, x, y, z);
-        if (Math.abs(mc.thePlayer.posX - x - 0.5D) > 0.2D || Math.abs(mc.thePlayer.posZ - z - 0.2D) > 0.2D) {
-            explorer.singleStep(mc, x, y, z, true);
-            return true;
-        }
+        if (!ensureCenteredForStairStep(mc, explorer, x, y, z)) return true;
         if (tryClearSnowRecovery(mc, explorer, x, z)) return true;
         if (!ensureExcavationRouteReady(mc, explorer, x, y, z)) return true;
+        while (!excavationRoute.isEmpty() && excavationRoute.get(0)[0] == x
+            && excavationRoute.get(0)[1] == y
+            && excavationRoute.get(0)[2] == z) {
+            excavationRoute.remove(0);
+        }
         if (!excavationRoute.isEmpty()) {
             int[] next = excavationRoute.get(0);
             stairX = next[0] - x;
@@ -181,6 +183,16 @@ public final class ExcavationPlanner {
             if (attemptStairStep(mc, explorer, next[1])) return true;
         }
         return ++excavationReplans <= 12;
+    }
+
+    private boolean ensureCenteredForStairStep(Minecraft mc, Explorer explorer, int x, int y, int z) {
+        if (centeredOnBlock(mc.thePlayer.posX, mc.thePlayer.posZ, x, z)) return true;
+        explorer.singleStep(mc, x, y, z, true);
+        return false;
+    }
+
+    public static boolean centeredOnBlock(double posX, double posZ, int blockX, int blockZ) {
+        return Math.abs(posX - blockX - 0.5D) <= 0.2D && Math.abs(posZ - blockZ - 0.5D) <= 0.2D;
     }
 
     private void updateRoofEscapeAndTrail(Minecraft mc, Explorer explorer, int x, int y, int z) {
@@ -435,10 +447,7 @@ public final class ExcavationPlanner {
         }
         settlingTicks = 0;
         if (!safe(mc.theWorld, x, y, z)) return false;
-        if (Math.abs(mc.thePlayer.posX - x - 0.5D) > 0.2D || Math.abs(mc.thePlayer.posZ - z - 0.5D) > 0.2D) {
-            explorer.singleStep(mc, x, y, z, true);
-            return true;
-        }
+        if (!ensureCenteredForStairStep(mc, explorer, x, y, z)) return true;
         resolveStairDirection(explorer, x, z);
         int nx = x + stairX, nz = z + stairZ;
         if (!ExcavationPolicy.beside(x, z, nx, nz)) return false;
@@ -567,8 +576,8 @@ public final class ExcavationPlanner {
                 || explorer.excavationTerrain
                     .excavationCost(w, lastX, lastY, lastZ, following[0], following[1], following[2]) < 0)
                 break;
-            boolean clear = true;
-            for (int by = following[1]; by <= Math.max(lastY, following[1]) + 1; by++) {
+            boolean clear = following[1] <= lastY || passable(w, lastX, lastY + 2, lastZ);
+            for (int by = following[1]; clear && by <= Math.max(lastY, following[1]) + 1; by++) {
                 if (isFoliage(w.getBlock(following[0], by, following[2]))
                     || !passable(w, following[0], by, following[2])) clear = false;
             }

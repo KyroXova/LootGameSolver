@@ -40,4 +40,27 @@ public class NavigationSurfacePolicyTest {
         assertFalse(NavigationSurfacePolicy.reachableRise(70D, 71.25D));
         assertFalse(NavigationSurfacePolicy.needsJump(70D, 71.25D));
     }
+
+    @Test
+    public void preventsJumpingUnderSolidCeilingUnlessInWater() {
+        assertTrue(ExplorerRouteFollower.canJumpWithHeadroom(true, false));
+        assertFalse(ExplorerRouteFollower.canJumpWithHeadroom(false, false));
+        assertTrue(ExplorerRouteFollower.canJumpWithHeadroom(false, true));
+    }
+
+    @Test
+    public void exitsToSurfaceFirstWhenUndergroundWithDistantTarget() {
+        assertTrue(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, false, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, true, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(true, false, 296.0D));
+        assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, false, 10.0D));
+        assertTrue(BaritoneTransitCoordinator.hasEnoughOpenSurfaceNeighbors(2));
+        assertFalse(BaritoneTransitCoordinator.hasEnoughOpenSurfaceNeighbors(1));
+        assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(0));
+        assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(1));
+        assertFalse(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(2));
+        assertTrue(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(true, false));
+        assertTrue(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(false, false));
+        assertFalse(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(false, true));
+    }
 }
