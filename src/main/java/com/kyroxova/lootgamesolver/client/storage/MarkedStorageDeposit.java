@@ -36,7 +36,7 @@ public final class MarkedStorageDeposit {
     private final Map<String, List<ItemStack>> rejectedTypesByTarget;
     private final boolean[] attempted;
     private int currentTargetIndex = -1;
-    private int wait, oldSlot = -1, moved;
+    private int wait, oldSlot = -1, moved, closeWait, hurtWait;
     private StorageTarget opening;
     private StorageTarget approach;
     private final BaritoneNavigationBridge navigation = new BaritoneNavigationBridge();
@@ -61,11 +61,12 @@ public final class MarkedStorageDeposit {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.thePlayer == null
-            || mc.theWorld != world
-            || mc.playerController == null
-            || mc.thePlayer.inventory.getItemStack() != null
-            || mc.thePlayer.hurtTime > 0) return Result.FAILED;
+        if (mc == null || mc.thePlayer == null || mc.theWorld != world || mc.playerController == null)
+            return Result.FAILED;
+        if (mc.thePlayer.hurtTime > 0) return ++hurtWait > 40 ? Result.FAILED : Result.WORKING;
+        hurtWait = 0;
+        if (transfer == null && mc.thePlayer.inventory.getItemStack() != null)
+            return ++closeWait > 40 ? Result.FAILED : Result.WORKING;
         if (approach != null) {
             Result approachResult = tickApproach(mc);
             if (approachResult != null) return approachResult;
@@ -75,8 +76,11 @@ public final class MarkedStorageDeposit {
             Result openingResult = tickOpening(mc);
             if (openingResult != null) return openingResult;
         }
-        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer)
-            return Result.FAILED;
+        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer) {
+            if (closeWait == 0) mc.thePlayer.closeScreen();
+            return ++closeWait > 40 ? Result.FAILED : Result.WORKING;
+        }
+        closeWait = 0;
         return selectAndOpenNextTarget(mc);
     }
 

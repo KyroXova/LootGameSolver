@@ -65,6 +65,16 @@ public final class StorageDepositCoordinator {
             phase = Phase.UNLOAD;
             return Result.WORKING;
         }
+        if (canCompleteFinalDeposit(
+            result,
+            phase == Phase.FINAL_DEPOSIT,
+            ledger.empty(),
+            VerifiedStorageTransfer.hasMovable(mc, ledger, baseline))) {
+            deposit = null;
+            needsSpace = false;
+            phase = Phase.COMPLETE;
+            return Result.COMPLETE;
+        }
         if (result != MarkedStorageDeposit.Result.DONE || (needsSpace && deposit.moved() == 0)) return fail(mc);
         deposit = null;
         needsSpace = false;
@@ -79,6 +89,11 @@ public final class StorageDepositCoordinator {
 
     static boolean shouldResumeUnloading(MarkedStorageDeposit.Result result, boolean finalDeposit, int moved) {
         return result == MarkedStorageDeposit.Result.FULL_OR_UNAVAILABLE && !finalDeposit && moved > 0;
+    }
+
+    static boolean canCompleteFinalDeposit(MarkedStorageDeposit.Result result, boolean finalDeposit,
+        boolean ledgerEmpty, boolean hasMovable) {
+        return finalDeposit && result == MarkedStorageDeposit.Result.FULL_OR_UNAVAILABLE && ledgerEmpty && !hasMovable;
     }
 
     private Result fail(Minecraft mc) {

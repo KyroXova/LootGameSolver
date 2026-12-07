@@ -31,12 +31,13 @@ public final class BackpackStorageUnload {
     }
 
     private final boolean[] finished = new boolean[36];
+    private final int[] retries = new int[36];
     private final InventoryToolTransfer swap = new InventoryToolTransfer();
     private final InventoryBaseline baseline;
     private final StorageLootLedger ledger;
     private Phase phase = Phase.FIND;
     private VerifiedBackpackUnload withdraw;
-    private int source = -1, hotbar = -1, oldSlot = -1, wait;
+    private int source = -1, hotbar = -1, oldSlot = -1, wait, closeWait, hurtWait;
     private ItemStack displaced;
     private Result afterRestore;
 
@@ -46,11 +47,12 @@ public final class BackpackStorageUnload {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.theWorld == null
-            || mc.thePlayer == null
-            || mc.playerController == null
-            || (phase != Phase.WITHDRAW && mc.thePlayer.inventory.getItemStack() != null)
-            || mc.thePlayer.hurtTime > 0) return Result.FAILED;
+        if (mc == null || mc.theWorld == null || mc.thePlayer == null || mc.playerController == null)
+            return Result.FAILED;
+        if (mc.thePlayer.hurtTime > 0) return ++hurtWait > 40 ? Result.FAILED : Result.WORKING;
+        hurtWait = 0;
+        if (phase != Phase.WITHDRAW && mc.thePlayer.inventory.getItemStack() != null)
+            return ++closeWait > 40 ? Result.FAILED : Result.WORKING;
         if (phase == Phase.SWAP || phase == Phase.RESTORE) {
             Result swapResult = tickSwapOrRestore(mc);
             if (swapResult != null) return swapResult;
@@ -79,27 +81,46 @@ public final class BackpackStorageUnload {
     private Result tickWithdraw(Minecraft mc) {
         VerifiedBackpackUnload.Result result = withdraw.tick(mc);
         if (result == VerifiedBackpackUnload.Result.WORKING) return Result.WORKING;
-        if (result == VerifiedBackpackUnload.Result.FAILED || result == VerifiedBackpackUnload.Result.NEEDS_ATTENTION)
-            return Result.FAILED;
         mc.thePlayer.closeScreen();
         withdraw = null;
+        if (result == VerifiedBackpackUnload.Result.FAILED || result == VerifiedBackpackUnload.Result.NEEDS_ATTENTION) {
+            if (source >= 0 && source < finished.length && ++retries[source] >= 2) finished[source] = true;
+            return restore(mc, Result.WORKING);
+        }
         if (result == VerifiedBackpackUnload.Result.EMPTY) finished[source] = true;
         return restore(mc, result == VerifiedBackpackUnload.Result.PLAYER_FULL ? Result.NEED_DEPOSIT : Result.WORKING);
     }
 
     private Result tickOpen(Minecraft mc) {
         if (mc.currentScreen instanceof GuiContainer) return openBackpackContainer(mc);
-        if (mc.currentScreen != null || ++wait > 40) return Result.FAILED;
+        if (mc.currentScreen != null) {
+            mc.thePlayer.closeScreen();
+            if (++wait <= 40) return Result.WORKING;
+        }
+        if (++wait > 40) {
+            if (source >= 0 && source < finished.length && ++retries[source] >= 2) finished[source] = true;
+            return restore(mc, Result.WORKING);
+        }
         if (wait > 1) return Result.WORKING;
-        if (!InventoryProtection.bag(mc.thePlayer.inventory.getStackInSlot(hotbar))) return Result.FAILED;
+        if (!InventoryProtection.bag(mc.thePlayer.inventory.getStackInSlot(hotbar))) {
+            if (source >= 0 && source < finished.length) finished[source] = true;
+            return restore(mc, Result.WORKING);
+        }
         mc.thePlayer.inventory.currentItem = hotbar;
         mc.playerController.updateController();
-        return BaritoneInventoryBridge.useHotbarItem(mc, hotbar) ? Result.WORKING : Result.FAILED;
+        if (!BaritoneInventoryBridge.useHotbarItem(mc, hotbar)) {
+            if (source >= 0 && source < finished.length && ++retries[source] >= 2) finished[source] = true;
+            return restore(mc, Result.WORKING);
+        }
+        return Result.WORKING;
     }
 
     private Result openBackpackContainer(Minecraft mc) {
-        if (mc.currentScreen instanceof GuiChest || mc.thePlayer.openContainer instanceof ContainerChest)
-            return Result.FAILED;
+        if (mc.currentScreen instanceof GuiChest || mc.thePlayer.openContainer instanceof ContainerChest) {
+            mc.thePlayer.closeScreen();
+            if (source >= 0 && source < finished.length) finished[source] = true;
+            return restore(mc, Result.WORKING);
+        }
         String name = mc.thePlayer.openContainer.getClass()
             .getName()
             .toLowerCase(Locale.ROOT);
@@ -133,8 +154,11 @@ public final class BackpackStorageUnload {
     }
 
     private Result startNextBackpack(Minecraft mc) {
-        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer)
-            return Result.FAILED;
+        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer) {
+            if (closeWait == 0) mc.thePlayer.closeScreen();
+            return ++closeWait > 40 ? Result.FAILED : Result.WORKING;
+        }
+        closeWait = 0;
         source = -1;
         for (int i = 0; i < 36; i++) {
             if (!finished[i] && InventoryProtection.bag(mc.thePlayer.inventory.getStackInSlot(i))) {

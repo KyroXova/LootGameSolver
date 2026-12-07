@@ -36,10 +36,11 @@ public final class RoomExit {
 
     public boolean isInsideDungeonRoom(Minecraft mc, Explorer explorer) {
         if (mc.thePlayer == null || mc.theWorld == null) return false;
+        int playerY = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int roomY = explorer.knownStructure != null ? explorer.knownStructure[1]
-            : explorer.target == null ? Integer.MIN_VALUE : explorer.target.yCoord;
-        if (roomY == Integer.MIN_VALUE) return false;
-        return isInsideRoom(mc, explorer, roomY);
+            : explorer.target == null ? playerY : explorer.target.yCoord;
+        if (isInsideRoom(mc, explorer, roomY)) return true;
+        return roomY != playerY && isInsideRoom(mc, explorer, playerY);
     }
 
     public boolean isInsideRoom(Minecraft mc, Explorer explorer, int roomY) {
