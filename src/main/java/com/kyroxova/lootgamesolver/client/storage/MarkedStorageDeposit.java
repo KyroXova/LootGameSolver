@@ -170,7 +170,7 @@ public final class MarkedStorageDeposit {
             if (candidate == null || pos == null) continue;
             double distance = mc.thePlayer.getDistanceSq(pos[0], pos[1], pos[2]);
             if (distance > 6.25D) {
-                if (distance <= 64D && approach(target, pos)) return Result.WORKING;
+                if (distance <= 256D && approach(target, pos)) return Result.WORKING;
                 continue;
             }
             int empty = findInteractionHotbarSlot(mc, target);
@@ -205,11 +205,6 @@ public final class MarkedStorageDeposit {
             if (mc.thePlayer.inventory.getStackInSlot(i) == null) return i;
         }
         if (target.entity != null || mc.thePlayer.isSneaking()) return -1;
-        net.minecraft.block.Block block = world.getBlock(target.x, target.y, target.z);
-        if (!(block instanceof net.minecraft.block.BlockChest) && !"cpw.mods.ironchest.BlockIronChest".equals(
-            block.getClass()
-                .getName()))
-            return -1;
         for (int i = 0; i < 9; i++) {
             net.minecraft.item.ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
             if (stack != null && (stack.getItem()
@@ -218,7 +213,12 @@ public final class MarkedStorageDeposit {
                     .getClass() == net.minecraft.item.ItemBlock.class))
                 return i;
         }
-        return -1;
+        return selectFallbackHotbarSlot(mc.thePlayer.inventory.currentItem, mc.thePlayer.isSneaking());
+    }
+
+    public static int selectFallbackHotbarSlot(int currentItem, boolean sneaking) {
+        if (sneaking) return -1;
+        return currentItem >= 0 && currentItem < 9 ? currentItem : 0;
     }
 
     private Result tryOpenTarget(Minecraft mc, int bestIndex, StorageTarget target, IInventory candidate, double[] pos,

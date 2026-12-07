@@ -19,4 +19,11 @@ public class MarkedStorageDepositTest {
         assertTrue(MarkedStorageDeposit.vanillaChestSizes(marked, doubled, true));
         assertFalse(MarkedStorageDeposit.vanillaChestSizes(marked, new InventoryBasic("other", false, 9), true));
     }
+
+    @Test
+    public void fallsBackToActiveHotbarSlotWhenHotbarFullAndNotSneaking() {
+        assertEquals(4, MarkedStorageDeposit.selectFallbackHotbarSlot(4, false));
+        assertEquals(0, MarkedStorageDeposit.selectFallbackHotbarSlot(-1, false));
+        assertEquals(-1, MarkedStorageDeposit.selectFallbackHotbarSlot(4, true));
+    }
 }
