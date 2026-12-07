@@ -129,7 +129,8 @@ public final class BaritoneNavigationBridge {
         Minecraft mc = Minecraft.getMinecraft();
         boolean canSeeSky = mc != null && mc.theWorld != null
             && mc.thePlayer != null
-            && mc.theWorld.canBlockSeeTheSky(
+            && com.kyroxova.lootgamesolver.explorer.pathfinder.BaritoneTransitCoordinator.isAtOpenSurface(
+                mc.theWorld,
                 (int) Math.floor(mc.thePlayer.posX),
                 (int) Math.floor(mc.thePlayer.boundingBox.minY),
                 (int) Math.floor(mc.thePlayer.posZ));

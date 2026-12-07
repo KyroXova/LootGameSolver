@@ -132,19 +132,39 @@ public final class BaritoneTransitCoordinator {
         return true;
     }
 
+    public static boolean isAtOpenSurface(World world, int x, int y, int z) {
+        if (world == null || !world.blockExists(x, y, z) || !world.canBlockSeeTheSky(x, y, z)) return false;
+        int height = world.getHeightValue(x, z);
+        if (y < height - 1) return false;
+        int openNeighbors = 0;
+        int[][] offsets = { { 2, 0 }, { -2, 0 }, { 0, 2 }, { 0, -2 } };
+        for (int[] off : offsets) {
+            int nx = x + off[0], nz = z + off[1];
+            if (!world.blockExists(nx, y, nz)) continue;
+            if (world.canBlockSeeTheSky(nx, y + 2, nz) && world.getHeightValue(nx, nz) <= y + 2) openNeighbors++;
+        }
+        return hasEnoughOpenSurfaceNeighbors(openNeighbors);
+    }
+
+    public static boolean hasEnoughOpenSurfaceNeighbors(int openNeighbors) {
+        return openNeighbors >= 2;
+    }
+
     private static int[] findSurfaceGoal(Minecraft mc, int skip) {
-        int px = (int) Math.floor(mc.thePlayer.posX), pz = (int) Math.floor(mc.thePlayer.posZ);
+        int px = (int) Math.floor(mc.thePlayer.posX);
+        int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
+        int pz = (int) Math.floor(mc.thePlayer.posZ);
         int[] found = null;
-        for (int radius = 2; radius <= 32 && found == null; radius += radius < 16 ? 2 : 4) {
-            int step = radius <= 16 ? 2 : 4;
-            for (int dx = -radius; dx <= radius && found == null; dx += step) {
-                for (int dz = -radius; dz <= radius && found == null; dz += step) {
+        for (int radius = 8; radius <= 36 && found == null; radius += 4) {
+            for (int dx = -radius; dx <= radius && found == null; dx += 4) {
+                for (int dz = -radius; dz <= radius && found == null; dz += 4) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                     int x = px + dx, z = pz + dz;
                     if (!mc.theWorld.blockExists(x, 64, z)) continue;
                     int y = mc.theWorld.getHeightValue(x, z);
                     if (y <= 0 || y >= 254
-                        || !mc.theWorld.canBlockSeeTheSky(x, y, z)
+                        || Math.max(Math.abs(dx), Math.abs(dz)) < Math.min(16, Math.max(6, (y - py) / 2))
+                        || !isAtOpenSurface(mc.theWorld, x, y, z)
                         || !ExplorerTerrain.solidCheckpoint(mc.theWorld, x, y, z)) continue;
                     if (skip-- <= 0) found = new int[] { x, y, z };
                 }
@@ -258,7 +278,7 @@ public final class BaritoneTransitCoordinator {
         }
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int z = (int) Math.floor(mc.thePlayer.posZ);
-        if (!explorer.insideDungeonRoom(mc) && mc.theWorld.canBlockSeeTheSky(x, y, z)) {
+        if (!explorer.insideDungeonRoom(mc) && isAtOpenSurface(mc.theWorld, x, y, z)) {
             explorer.baritoneNavigation.stop();
             surfaceMove = false;
             resumeSearch = true;
@@ -292,7 +312,9 @@ public final class BaritoneTransitCoordinator {
         surfaceGoal = findSurfaceGoal(mc, ++routeFailures);
         if (surfaceGoal == null || routeFailures >= 3) {
             surfaceMove = false;
-            if ((explorer.insideDungeonRoom(mc) && explorer.startRoomExitSearch(mc))
+            if ((!explorer.insideDungeonRoom(mc) && LootGameSolverConfig.staircaseEnabled
+                && explorer.beginDiggingToSurface(mc))
+                || (explorer.insideDungeonRoom(mc) && explorer.startRoomExitSearch(mc))
                 || explorer.startSavedReturn(mc, true, 128)
                 || (LootGameSolverConfig.staircaseEnabled && explorer.beginDiggingToSurface(mc))) return true;
             explorer.stop(mc, "No safe surface route found");

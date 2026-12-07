@@ -189,7 +189,7 @@ public class ExplorerTransitCoordinator {
         int px = (int) Math.floor(mc.thePlayer.posX);
         int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int pz = (int) Math.floor(mc.thePlayer.posZ);
-        boolean canSeeSky = mc.theWorld.canBlockSeeTheSky(px, py, pz);
+        boolean canSeeSky = BaritoneTransitCoordinator.isAtOpenSurface(mc.theWorld, px, py, pz);
         double playerY = mc.thePlayer.boundingBox.minY;
         double horizontal = Math.hypot(
             mc.thePlayer.posX - explorer.target.xCoord - 0.5D,
