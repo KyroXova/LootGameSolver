@@ -17,11 +17,16 @@ import com.kyroxova.lootgamesolver.explorer.trail.FoliagePolicy;
 public class ExplorerRouteNavigator {
 
     private int chestPitJumpTicks;
+    private boolean chestPitJumpTimedOut;
 
     public boolean handleReturnAndExitRecovery(Minecraft mc, Explorer explorer) {
         if (handleSurfaceExitArrival(mc, explorer) || handleChestPitEscapeComplete(mc, explorer)) return true;
-        if (explorer.returning && isRewardChestPit(mc) && jumpOutOfRewardPit(mc, explorer)) return true;
-        chestPitJumpTicks = 0;
+        if (!isRewardChestPit(mc)) {
+            chestPitJumpTimedOut = false;
+            chestPitJumpTicks = 0;
+        }
+        if (explorer.returning && !chestPitJumpTimedOut && isRewardChestPit(mc) && jumpOutOfRewardPit(mc, explorer))
+            return true;
         if (explorer.exitRecoveryTicks > 0) {
             if (--explorer.exitRecoveryTicks == 0) startOpenExitRecoverySearch(mc, explorer);
             return true;
@@ -522,6 +527,10 @@ public class ExplorerRouteNavigator {
         if (explorer.navigationInput == null || mc.thePlayer == null || mc.theWorld == null) return false;
         if (++chestPitJumpTicks > 40) {
             chestPitJumpTicks = 0;
+            chestPitJumpTimedOut = true;
+            if (!explorer.startChestPitReturn(mc, explorer.resumeSearchAfterReturn)) {
+                explorer.baritoneCoordinator.beginSurfaceExit(mc, explorer, explorer.resumeSearchAfterReturn);
+            }
             return false;
         }
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);

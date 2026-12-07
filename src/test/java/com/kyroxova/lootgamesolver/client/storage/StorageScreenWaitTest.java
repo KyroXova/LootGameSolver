@@ -1,6 +1,8 @@
 package com.kyroxova.lootgamesolver.client.storage;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,5 +34,7 @@ public class StorageScreenWaitTest {
         assertEquals(StorageScreenWait.State.WAITING, wait.checkScreenClosed(true, closeCalls::incrementAndGet));
         assertEquals(1, closeCalls.get());
         assertEquals(StorageScreenWait.State.CLEAR, wait.checkScreenClosed(false, closeCalls::incrementAndGet));
+        assertTrue(StorageScreenWait.canCloseScreen(false));
+        assertFalse(StorageScreenWait.canCloseScreen(true));
     }
 }

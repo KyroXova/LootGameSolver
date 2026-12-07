@@ -143,7 +143,9 @@ public final class StorageRecoveryController {
         StorageDepositCoordinator.Result result = deposit.tick(mc);
         if (result == StorageDepositCoordinator.Result.FAILED) {
             if (deposit != null) deposit.cancel(mc);
-            if (mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiContainer) mc.thePlayer.closeScreen();
+            if (mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiContainer) {
+                StorageScreenWait.closeScreenIfCursorEmpty(mc);
+            }
             failureReason = "Storage chests are full or unavailable; could not finish unloading backpacks.";
             trip.fail();
             return Result.FAILED;

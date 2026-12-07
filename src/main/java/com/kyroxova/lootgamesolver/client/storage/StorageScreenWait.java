@@ -49,7 +49,19 @@ final class StorageScreenWait {
 
     State waitScreenClosed(Minecraft mc) {
         boolean open = mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer;
-        return checkScreenClosed(open, () -> mc.thePlayer.closeScreen());
+        return checkScreenClosed(open, () -> closeScreenIfCursorEmpty(mc));
+    }
+
+    static void closeScreenIfCursorEmpty(Minecraft mc) {
+        if (mc != null && mc.thePlayer != null
+            && mc.thePlayer.inventory != null
+            && canCloseScreen(mc.thePlayer.inventory.getItemStack() != null)) {
+            mc.thePlayer.closeScreen();
+        }
+    }
+
+    static boolean canCloseScreen(boolean hasCursorStack) {
+        return !hasCursorStack;
     }
 
     void reset() {

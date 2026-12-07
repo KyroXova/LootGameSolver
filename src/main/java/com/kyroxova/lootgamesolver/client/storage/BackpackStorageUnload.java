@@ -80,7 +80,7 @@ public final class BackpackStorageUnload {
     private Result tickWithdraw(Minecraft mc) {
         VerifiedBackpackUnload.Result result = withdraw.tick(mc);
         if (result == VerifiedBackpackUnload.Result.WORKING) return Result.WORKING;
-        mc.thePlayer.closeScreen();
+        StorageScreenWait.closeScreenIfCursorEmpty(mc);
         withdraw = null;
         if (result == VerifiedBackpackUnload.Result.FAILED || result == VerifiedBackpackUnload.Result.NEEDS_ATTENTION) {
             markCurrentBagFailed();
