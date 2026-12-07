@@ -60,11 +60,6 @@ public final class ExplorerRouteFollower {
 
     private boolean shouldHop(Minecraft mc, int[] next, int footY, float turn, double distance, double dx, double dz,
         boolean returning, boolean inWater) {
-        int px = (int) Math.floor(mc.thePlayer.posX);
-        int pz = (int) Math.floor(mc.thePlayer.posZ);
-        boolean headroomClear = com.kyroxova.lootgamesolver.explorer.trail.ExplorerTerrain
-            .passable(mc.theWorld, px, footY + 2, pz);
-        if (!canJumpWithHeadroom(headroomClear, inWater)) return false;
         double targetSurface = walkSurfaceY(mc.theWorld, next[0], next[1], next[2]);
         boolean needsJump = needsStepOrSurfaceJump(mc, next, footY, targetSurface);
         boolean jumpDistance = distance <= 1.65D || (mc.thePlayer.isCollidedHorizontally && distance <= 2.2D);
@@ -72,10 +67,6 @@ public final class ExplorerRouteFollower {
             && jumpDistance
             && (mc.thePlayer.onGround || inWater);
         return standardJump || shouldPerformPitOrEscapeJump(mc, turn, distance, dx, dz, returning) || inWater;
-    }
-
-    public static boolean canJumpWithHeadroom(boolean headroomClear, boolean inWater) {
-        return inWater || headroomClear;
     }
 
     private static boolean needsStepOrSurfaceJump(Minecraft mc, int[] next, int footY, double targetSurface) {

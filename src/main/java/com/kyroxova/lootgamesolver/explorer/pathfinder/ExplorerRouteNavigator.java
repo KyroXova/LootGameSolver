@@ -172,7 +172,8 @@ public class ExplorerRouteNavigator {
     }
 
     private static boolean tryHandlePreStepChecks(Minecraft mc, Explorer explorer, int[] next, int px, int py, int pz) {
-        if (explorer.returning && mc.thePlayer.onGround
+        if (explorer.returning && explorer.roomExitCrossing
+            && mc.thePlayer.onGround
             && Math.abs(next[0] - px) + Math.abs(next[2] - pz) <= 1
             && explorer.clearRoomExitObstruction(mc, next, px, py, pz)) return true;
         if (!explorer.returning && explorer.trail.target != null && mc.thePlayer.onGround) {
@@ -424,8 +425,7 @@ public class ExplorerRouteNavigator {
             && explorer.navigationInput != null) {
             double targetSurface = ExplorerTerrain.walkSurfaceY(mc.theWorld, next[0], next[1], next[2]);
             double rise = targetSurface >= 0D ? targetSurface - mc.thePlayer.boundingBox.minY : (double) (next[1] - py);
-            boolean headroom = ExplorerTerrain.passable(mc.theWorld, px, py + 2, pz);
-            if (headroom && targetSurface >= 0D && rise > 0.55D && rise <= 1.001D) explorer.navigationInput.hop = true;
+            if (targetSurface >= 0D && rise > 0.55D && rise <= 1.001D) explorer.navigationInput.hop = true;
             explorer.navigationInput.forward = 1.0F;
         }
         if (explorer.stalled >= 14 && mc.thePlayer.onGround
@@ -450,10 +450,8 @@ public class ExplorerRouteNavigator {
 
     private static boolean tryStalledRoomExitClimb(Minecraft mc, Explorer explorer, int[] next, int py, double dx,
         double dz, double distance) {
-        int px = (int) Math.floor(mc.thePlayer.posX), pz = (int) Math.floor(mc.thePlayer.posZ);
         if (!explorer.returning || !explorer.roomExitCrossing
             || !mc.thePlayer.onGround
-            || !ExplorerTerrain.passable(mc.theWorld, px, py + 2, pz)
             || next[1] != py + 1
             || distance >= 1.8D
             || distance <= 0.02D

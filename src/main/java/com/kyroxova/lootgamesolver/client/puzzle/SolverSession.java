@@ -463,12 +463,6 @@ public final class SolverSession {
         return bridge.actionComplete(snapshot, activeAction);
     }
 
-    public boolean requiresSneak() {
-        return game == MiniGame.SUDOKU && activeAction != null
-            && activeAction.type == SolverAction.Type.SET_VALUE
-            && sudokuReverseClick;
-    }
-
     public void cancel(String reason) {
         bridge.cancelFoliageClearing();
         bridge.releaseSneak();

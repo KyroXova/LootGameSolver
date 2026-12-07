@@ -36,11 +36,10 @@ public final class MarkedStorageDeposit {
     private final Map<String, List<ItemStack>> rejectedTypesByTarget;
     private final boolean[] attempted;
     private int currentTargetIndex = -1;
+    private int wait, oldSlot = -1, moved;
     private StorageTarget opening;
     private StorageTarget approach;
     private final BaritoneNavigationBridge navigation = new BaritoneNavigationBridge();
-    private final StorageScreenWait screenWait = new StorageScreenWait();
-    private int wait, oldSlot = -1, moved;
     private int approachTicks, approachRetries, lastApproachIndex = -1;
     private int aimIndex = -1, aimTicks;
     private IInventory inventory;
@@ -62,16 +61,11 @@ public final class MarkedStorageDeposit {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.thePlayer == null || mc.theWorld != world || mc.playerController == null)
-            return Result.FAILED;
-        StorageScreenWait.State hurt = screenWait.checkHurt(mc);
-        if (hurt != StorageScreenWait.State.CLEAR)
-            return hurt == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        if (transfer == null) {
-            StorageScreenWait.State cursor = screenWait.waitCursorClear(mc);
-            if (cursor != StorageScreenWait.State.CLEAR)
-                return cursor == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        }
+        if (mc == null || mc.thePlayer == null
+            || mc.theWorld != world
+            || mc.playerController == null
+            || mc.thePlayer.inventory.getItemStack() != null
+            || mc.thePlayer.hurtTime > 0) return Result.FAILED;
         if (approach != null) {
             Result approachResult = tickApproach(mc);
             if (approachResult != null) return approachResult;
@@ -81,9 +75,8 @@ public final class MarkedStorageDeposit {
             Result openingResult = tickOpening(mc);
             if (openingResult != null) return openingResult;
         }
-        StorageScreenWait.State closed = screenWait.waitScreenClosed(mc);
-        if (closed != StorageScreenWait.State.CLEAR)
-            return closed == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
+        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer)
+            return Result.FAILED;
         return selectAndOpenNextTarget(mc);
     }
 

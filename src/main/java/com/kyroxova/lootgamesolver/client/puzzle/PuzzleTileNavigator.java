@@ -39,22 +39,25 @@ public final class PuzzleTileNavigator {
         double dy = target[1] + 0.999D - mc.thePlayer.posY - mc.thePlayer.getEyeHeight();
         double dz = target[2] + 0.5D - mc.thePlayer.posZ;
         double distXZ = Math.hypot(dx, dz);
-        double reach = Math.min(3.8D, mc.playerController.getBlockReachDistance() - 0.2D);
-        boolean topVisible = LootGamesBridge.topFaceVisible(mc, target);
-        if (isInteractableWithinReach(dx, dy, dz, reach, topVisible)) {
+        double reach = Math.min(4.0D, mc.playerController.getBlockReachDistance() - 0.2D);
+        boolean inCloseReach = (distXZ <= 1.6D || withinReach(dx, dy, dz, 2.2D))
+            && LootGamesBridge.topFaceVisible(mc, target);
+        if (inCloseReach) {
             stop();
             return true;
         }
         double floorY = target[1] + 1;
-        if (Math.abs(mc.thePlayer.posY - floorY) < 1.4D && distXZ < 8.0D && topVisible) {
-            moveDirectlyInRoom(mc, dx, dy, dz, distXZ);
+        if (Math.abs(mc.thePlayer.posY - floorY) < 1.4D && distXZ < 8.0D
+            && LootGamesBridge.topFaceVisible(mc, target)) {
+            moveDirectlyInRoom(mc, dx, dz, distXZ);
             return true;
         }
         directMoving = false;
         boolean arrivedAtGoal = goal == null || navigation.state() != BaritoneNavigationBridge.State.RUNNING
             || atApproachGoal(mc.thePlayer.posX, mc.thePlayer.boundingBox.minY, mc.thePlayer.posZ, goal)
             || navigation.completed();
-        boolean reachable = isInteractableWithinReach(dx, dy, dz, reach, topVisible) && arrivedAtGoal;
+        boolean inMaxReach = withinReach(dx, dy, dz, reach) && LootGamesBridge.topFaceVisible(mc, target);
+        boolean reachable = inMaxReach && arrivedAtGoal;
         updateTargetTile(mc, target, reach, reachable);
         if (reachable) {
             stopRoute();
@@ -64,29 +67,13 @@ public final class PuzzleTileNavigator {
         return startNextCandidateRoute(mc, findReachableCandidates(mc, target, reach));
     }
 
-    public static boolean isInteractableWithinReach(double dx, double dy, double dz, double reach,
-        boolean topFaceVisible) {
-        return topFaceVisible && withinReach(dx, dy, dz, reach);
-    }
-
-    private void moveDirectlyInRoom(Minecraft mc, double dx, double dy, double dz, double distXZ) {
+    private void moveDirectlyInRoom(Minecraft mc, double dx, double dz, double distXZ) {
         stopRoute();
-        float targetYaw = com.kyroxova.lootgamesolver.client.AimHelper.calculateYaw(dx, dz);
-        float targetPitch = com.kyroxova.lootgamesolver.client.AimHelper.calculatePitch(dx, dy, dz);
-        mc.thePlayer.rotationYaw = com.kyroxova.lootgamesolver.client.AimHelper
-            .stepRotation(mc.thePlayer.rotationYaw, targetYaw, 35.0F);
-        mc.thePlayer.rotationPitch = com.kyroxova.lootgamesolver.client.AimHelper
-            .stepRotation(mc.thePlayer.rotationPitch, targetPitch, 25.0F);
-        if (distXZ <= 0.05D) {
-            mc.thePlayer.motionX = 0.0D;
-            mc.thePlayer.motionZ = 0.0D;
-        } else {
-            double speed = 0.30D;
-            mc.thePlayer.motionX = (dx / distXZ) * speed;
-            mc.thePlayer.motionZ = (dz / distXZ) * speed;
-            mc.thePlayer.setSprinting(true);
-            if (mc.thePlayer.isCollidedHorizontally && mc.thePlayer.onGround && hasHeadroom(mc)) mc.thePlayer.jump();
-        }
+        double speed = 0.30D;
+        mc.thePlayer.motionX = (dx / distXZ) * speed;
+        mc.thePlayer.motionZ = (dz / distXZ) * speed;
+        mc.thePlayer.setSprinting(true);
+        if (mc.thePlayer.isCollidedHorizontally && mc.thePlayer.onGround) mc.thePlayer.jump();
         directMoving = true;
     }
 
@@ -126,20 +113,11 @@ public final class PuzzleTileNavigator {
             lastZ = mc.thePlayer.posZ;
             stalled = 0;
         } else stalled++;
-        if (stalled >= 6 && stalled <= 18 && mc.thePlayer.onGround && hasHeadroom(mc)) mc.thePlayer.jump();
+        if (stalled >= 6 && stalled <= 18 && mc.thePlayer.onGround) mc.thePlayer.jump();
         if (navigation.state() == BaritoneNavigationBridge.State.RUNNING && stalled < 30) return true;
         tried.add(goal);
         stopRoute();
         return false;
-    }
-
-    private static boolean hasHeadroom(Minecraft mc) {
-        return mc.theWorld != null && mc.thePlayer != null
-            && com.kyroxova.lootgamesolver.explorer.trail.ExplorerTerrain.passable(
-                mc.theWorld,
-                (int) Math.floor(mc.thePlayer.posX),
-                (int) Math.floor(mc.thePlayer.boundingBox.minY) + 2,
-                (int) Math.floor(mc.thePlayer.posZ));
     }
 
     private List<int[]> findReachableCandidates(Minecraft mc, int[] target, double reach) {

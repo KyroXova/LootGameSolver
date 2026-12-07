@@ -1,12 +1,8 @@
 package com.kyroxova.lootgamesolver.client.puzzle;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
-
-import com.kyroxova.lootgamesolver.client.ClientHooks;
 
 public class RoomOpenWatchdogTest {
 
@@ -31,13 +27,5 @@ public class RoomOpenWatchdogTest {
         assertEquals(RoomOpenWatchdog.Action.WAIT, watchdog.tick(room, true));
         for (int tick = 0; tick < 148; tick++) watchdog.tick(room, true);
         assertEquals(RoomOpenWatchdog.Action.WAIT, watchdog.tick(new int[] { 100, 40, 24 }, true));
-    }
-
-    @Test
-    public void exitingOrReturningSuppressesRoomWatchdog() {
-        assertFalse(ClientHooks.shouldWatchRoom(false, false, true, true, true, true));
-        assertTrue(ClientHooks.shouldWatchRoom(false, false, false, true, true, true));
-        assertFalse(ClientHooks.shouldWatchRoom(true, false, false, true, true, true));
-        assertFalse(ClientHooks.shouldWatchRoom(false, true, false, true, true, true));
     }
 }

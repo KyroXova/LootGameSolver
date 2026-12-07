@@ -235,7 +235,6 @@ public class Explorer {
     }
 
     public boolean pausedForControl;
-    public boolean automationPaused;
     public boolean inventoryMaintenance;
 
     public void setInventoryMaintenance(boolean active) {
@@ -329,9 +328,7 @@ public class Explorer {
     }
 
     public void pauseAutomation(boolean paused) {
-        automationPaused = paused;
         baritoneNavigation.setPaused(paused);
-        if (paused) camera.clear();
         if (paused && navigationInput != null) {
             navigationInput.forward = 0;
             navigationInput.sideways = 0;
@@ -583,16 +580,8 @@ public class Explorer {
         return StatusText.explorer(message);
     }
 
-    public static boolean cameraSteeringAllowed(boolean automationPaused, boolean inventoryMaintenance) {
-        return !automationPaused && !inventoryMaintenance;
-    }
-
     public void renderCamera(Minecraft mc) {
-        if (!cameraSteeringAllowed(automationPaused, inventoryMaintenance) || mc.thePlayer == null
-            || mc.theWorld == null) {
-            if (automationPaused) camera.clear();
-            return;
-        }
+        if (inventoryMaintenance || mc.thePlayer == null || mc.theWorld == null) return;
         boolean baritoneActive = baritoneCoordinator.active()
             || baritoneNavigation.state() == BaritoneNavigationBridge.State.RUNNING;
         boolean attacking = mc.gameSettings != null && GameSettings.isKeyDown(mc.gameSettings.keyBindAttack);

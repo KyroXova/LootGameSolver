@@ -5,7 +5,6 @@ import net.minecraft.client.gui.inventory.GuiChest;
 import net.minecraft.client.gui.inventory.GuiInventory;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.util.ChatComponentText;
 
 import org.lwjgl.input.Keyboard;
 
@@ -51,10 +50,6 @@ public final class ClientKeyHandler {
 
     public void checkKeyToggles(Minecraft mc, ClientHooks hooks) {
         boolean runExploreAction = updateExploreKeyState(mc, hooks);
-        if (isKeyJustPressed(Keybinds.toggleOverlay, LootGameSolverConfig.overlayKey)) {
-            hooks.session.invalidateDormantCache();
-            LootGameSolverConfig.setOverlayVisible(!LootGameSolverConfig.showOverlay);
-        }
         if (hooks.automationPaused) return;
         if (hooks.exploration != null && runExploreAction
             && mc.currentScreen == null
@@ -63,7 +58,12 @@ public final class ClientKeyHandler {
             triggerExploreAction(mc, hooks);
         }
         boolean autoSolvePressed = isKeyJustPressed(Keybinds.toggleAutoSolve, LootGameSolverConfig.solveKey);
+        boolean overlayPressed = isKeyJustPressed(Keybinds.toggleOverlay, LootGameSolverConfig.overlayKey);
         if (autoSolvePressed) handleAutoSolveToggle(mc, hooks);
+        if (overlayPressed) {
+            hooks.session.invalidateDormantCache();
+            LootGameSolverConfig.setOverlayVisible(!LootGameSolverConfig.showOverlay);
+        }
     }
 
     private boolean updateExploreKeyState(Minecraft mc, ClientHooks hooks) {
@@ -100,7 +100,6 @@ public final class ClientKeyHandler {
                 hooks.setAutomationPaused(mc, true);
                 explorePausedAt = System.currentTimeMillis();
                 pausedOnThisPress = true;
-                notifyPaused(mc);
             }
         }
         exploreKeyHeld = true;
@@ -147,7 +146,6 @@ public final class ClientKeyHandler {
             hooks.setAutomationPaused(mc, true);
             explorePausedAt = System.currentTimeMillis();
             pausedOnThisPress = true;
-            notifyPaused(mc);
         }
         boolean runExploreAction = false;
         if (ClientHooks.resumeOnExploreRelease(
@@ -169,14 +167,6 @@ public final class ClientKeyHandler {
         resetExploreKeyState();
         pausedOnThisPress = false;
         return runExploreAction;
-    }
-
-    private static void notifyPaused(Minecraft mc) {
-        if (mc.thePlayer != null) {
-            mc.thePlayer.addChatMessage(
-                new ChatComponentText(
-                    "\u00a7e[LootGameSolver] Automation paused. Press G to resume or hold G to stop."));
-        }
     }
 
     private void triggerExploreAction(Minecraft mc, ClientHooks hooks) {

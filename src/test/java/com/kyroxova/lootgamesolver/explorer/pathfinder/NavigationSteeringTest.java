@@ -7,8 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import com.kyroxova.lootgamesolver.explorer.Explorer;
-
 public class NavigationSteeringTest {
 
     @Test
@@ -156,13 +154,6 @@ public class NavigationSteeringTest {
         assertEquals(181F, NavigationSteering.turn(179F, -179F, 8F), 0.001F);
         assertEquals(-181F, NavigationSteering.turn(-179F, 179F, 8F), 0.001F);
         assertEquals(541F, NavigationSteering.turn(539F, -179F, 8F), 0.001F);
-    }
-
-    @Test
-    public void cameraSteeringStopsWhenAutomationIsPaused() {
-        assertTrue(Explorer.cameraSteeringAllowed(false, false));
-        assertFalse(Explorer.cameraSteeringAllowed(true, false));
-        assertFalse(Explorer.cameraSteeringAllowed(false, true));
     }
 
     @Test

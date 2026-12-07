@@ -186,31 +186,16 @@ public class ExplorerTransitCoordinator {
     public void routeToStructure(Minecraft mc, Explorer explorer) {
         if (explorer.target == null || mc == null || mc.thePlayer == null || mc.theWorld == null) return;
         explorer.rememberBaritoneReturnPoint(mc);
-        int px = (int) Math.floor(mc.thePlayer.posX);
-        int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
-        int pz = (int) Math.floor(mc.thePlayer.posZ);
-        boolean canSeeSky = BaritoneTransitCoordinator.isAtOpenSurface(mc.theWorld, px, py, pz);
         double playerY = mc.thePlayer.boundingBox.minY;
         double horizontal = Math.hypot(
             mc.thePlayer.posX - explorer.target.xCoord - 0.5D,
             mc.thePlayer.posZ - explorer.target.zCoord - 0.5D);
-        if (shouldExitToSurfaceBeforeStructure(LootGameSolverConfig.caveMode, canSeeSky, horizontal)
-            && explorer.baritoneCoordinator.beginSurfaceExitForTarget(mc, explorer)) {
-            return;
-        }
-        if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D && canSeeSky)) {
+        if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D)) {
             BaritoneNavigationBridge.Start start = explorer.baritoneNavigation
                 .startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
             if (start == BaritoneNavigationBridge.Start.STARTED) {
                 explorer.baritoneCoordinator.structureMove = true;
                 explorer.baritoneCoordinator.preRouting = true;
-                explorer.walking = true;
-                explorer.searching = false;
-                explorer.status = "Pre-routing to Puzzle";
-                return;
-            }
-            if (start == BaritoneNavigationBridge.Start.BUSY) {
-                explorer.baritoneCoordinator.beginPendingStructureHandoff(true);
                 explorer.walking = true;
                 explorer.searching = false;
                 explorer.status = "Pre-routing to Puzzle";
@@ -227,13 +212,6 @@ public class ExplorerTransitCoordinator {
             explorer.status = "Walking to LootGame";
             return;
         }
-        if (baritoneStart == BaritoneNavigationBridge.Start.BUSY) {
-            explorer.baritoneCoordinator.beginPendingStructureHandoff(false);
-            explorer.walking = true;
-            explorer.searching = false;
-            explorer.status = "Walking to LootGame";
-            return;
-        }
         if (LootGameSolverConfig.staircaseEnabled && explorer.selectDigEntrance(mc)) {
             explorer.walking = true;
             explorer.searching = false;
@@ -244,11 +222,6 @@ public class ExplorerTransitCoordinator {
         if (explorer.walking) {
             explorer.status = "Walking to LootGame";
         }
-    }
-
-    public static boolean shouldExitToSurfaceBeforeStructure(boolean caveMode, boolean canSeeSky,
-        double horizontalDistance) {
-        return !caveMode && !canSeeSky && horizontalDistance > 16.0D;
     }
 
     public void toggle(Minecraft mc, Explorer explorer) {

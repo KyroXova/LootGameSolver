@@ -33,6 +33,7 @@ public final class StorageRecoveryController {
     private StorageDepositCoordinator deposit;
     private BogoDropOffBridge.Session bogo;
     private boolean dropOffChecked;
+    private boolean returnWithoutDeposit;
     private int dropOffWait;
     private int dropOffSettle;
 
@@ -90,7 +91,8 @@ public final class StorageRecoveryController {
             if (deposit != null) deposit.cancel(mc);
             return Result.FAILED;
         }
-        if (phase == StorageTripState.Phase.READY_TO_RESUME) return Result.RETURNED;
+        if (phase == StorageTripState.Phase.READY_TO_RESUME)
+            return returnWithoutDeposit ? Result.RETURNED_UNSTORED : Result.RETURNED;
         if (phase != StorageTripState.Phase.DEPOSITING || mc == null || mc.theWorld == null || mc.thePlayer == null)
             return Result.WORKING;
         if (tickBogoDropOff(mc)) return Result.WORKING;
@@ -142,15 +144,22 @@ public final class StorageRecoveryController {
         if (deposit == null) deposit = new StorageDepositCoordinator(LootGameSolverConfig.storageTargets, baseline);
         StorageDepositCoordinator.Result result = deposit.tick(mc);
         if (result == StorageDepositCoordinator.Result.FAILED) {
-            if (deposit != null) deposit.cancel(mc);
-            if (mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiContainer) mc.thePlayer.closeScreen();
-            failureReason = "Storage chests are full or unavailable; could not finish unloading backpacks.";
+            if (returnAfterDepositFailure(mc)) return Result.WORKING;
             trip.fail();
             return Result.FAILED;
         }
         if (result == StorageDepositCoordinator.Result.COMPLETE) trip.depositFinished(mc, true, true, true);
         else trip.depositProgress();
         return Result.WORKING;
+    }
+
+    private boolean returnAfterDepositFailure(Minecraft mc) {
+        if (mc == null || mc.thePlayer == null || mc.thePlayer.inventory.getItemStack() != null) return false;
+        if (deposit != null) deposit.cancel(mc);
+        if (mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiContainer) mc.thePlayer.closeScreen();
+        if (mc.currentScreen != null || !trip.returnAfterDepositFailure(mc)) return false;
+        returnWithoutDeposit = true;
+        return true;
     }
 
     public PendingLootStore.Checkpoint checkpoint() {
