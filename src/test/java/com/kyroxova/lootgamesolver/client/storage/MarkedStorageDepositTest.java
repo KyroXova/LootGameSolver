@@ -21,9 +21,19 @@ public class MarkedStorageDepositTest {
     }
 
     @Test
-    public void fallsBackToActiveHotbarSlotWhenHotbarFullAndNotSneaking() {
-        assertEquals(4, MarkedStorageDeposit.selectFallbackHotbarSlot(4, false));
-        assertEquals(0, MarkedStorageDeposit.selectFallbackHotbarSlot(-1, false));
-        assertEquals(-1, MarkedStorageDeposit.selectFallbackHotbarSlot(4, true));
+    public void allowsSafeChestOpenersAndRejectsUnsafeTools() {
+        assertTrue(MarkedStorageDeposit.isSafeChestOpener(null));
+        assertTrue(
+            MarkedStorageDeposit.isSafeChestOpener(new net.minecraft.item.ItemStack(new net.minecraft.item.Item())));
+        assertTrue(
+            MarkedStorageDeposit
+                .isSafeChestOpener(new net.minecraft.item.ItemStack(new net.minecraft.item.ItemFood(4, false))));
+        assertFalse(
+            MarkedStorageDeposit.isSafeChestOpener(
+                new net.minecraft.item.ItemStack(
+                    new net.minecraft.item.ItemPickaxe(net.minecraft.item.Item.ToolMaterial.IRON) {})));
+        assertFalse(
+            MarkedStorageDeposit.isSafeChestOpener(
+                new net.minecraft.item.ItemStack(new net.minecraft.item.ItemBucket(net.minecraft.init.Blocks.air))));
     }
 }

@@ -49,16 +49,9 @@ public final class BackpackStorageUnload {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.theWorld == null || mc.thePlayer == null || mc.playerController == null)
-            return Result.FAILED;
-        StorageScreenWait.State hurt = screenWait.checkHurt(mc);
-        if (hurt != StorageScreenWait.State.CLEAR)
-            return hurt == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        if (phase != Phase.WITHDRAW) {
-            StorageScreenWait.State cursor = screenWait.waitCursorClear(mc);
-            if (cursor != StorageScreenWait.State.CLEAR)
-                return cursor == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        }
+        StorageScreenWait.State ready = screenWait.checkPreconditions(mc, phase != Phase.WITHDRAW);
+        if (ready != StorageScreenWait.State.CLEAR)
+            return ready == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
         if (phase == Phase.SWAP || phase == Phase.RESTORE) {
             Result swapResult = tickSwapOrRestore(mc);
             if (swapResult != null) return swapResult;

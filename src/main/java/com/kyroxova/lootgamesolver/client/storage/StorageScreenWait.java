@@ -2,10 +2,10 @@ package com.kyroxova.lootgamesolver.client.storage;
 
 import net.minecraft.client.Minecraft;
 
-/** Tracks bounded cursor-clearing and screen-closing waits for storage containers. */
+/** Tracks bounded cursor-clearing, hurt-time, and screen-closing waits for storage containers. */
 final class StorageScreenWait {
 
-    private static final int MAX_WAIT_TICKS = 40;
+    static final int MAX_WAIT_TICKS = 40;
     private int cursorWait;
     private int closeWait;
     private int hurtWait;
@@ -16,27 +16,40 @@ final class StorageScreenWait {
         TIMED_OUT
     }
 
-    State checkHurt(Minecraft mc) {
-        if (mc.thePlayer.hurtTime > 0) return ++hurtWait > MAX_WAIT_TICKS ? State.TIMED_OUT : State.WAITING;
+    State checkPreconditions(Minecraft mc, boolean checkCursor) {
+        if (mc == null || mc.theWorld == null || mc.thePlayer == null || mc.playerController == null) {
+            return State.TIMED_OUT;
+        }
+        State hurt = checkHurt(mc.thePlayer.hurtTime);
+        if (hurt != State.CLEAR) return hurt;
+        if (checkCursor) return checkCursorClear(mc.thePlayer.inventory.getItemStack() != null);
+        return State.CLEAR;
+    }
+
+    State checkHurt(int hurtTime) {
+        if (hurtTime > 0) return ++hurtWait > MAX_WAIT_TICKS ? State.TIMED_OUT : State.WAITING;
         hurtWait = 0;
         return State.CLEAR;
     }
 
-    State waitCursorClear(Minecraft mc) {
-        if (mc.thePlayer.inventory.getItemStack() != null) {
-            return ++cursorWait > MAX_WAIT_TICKS ? State.TIMED_OUT : State.WAITING;
-        }
+    State checkCursorClear(boolean hasCursorStack) {
+        if (hasCursorStack) return ++cursorWait > MAX_WAIT_TICKS ? State.TIMED_OUT : State.WAITING;
         cursorWait = 0;
         return State.CLEAR;
     }
 
-    State waitScreenClosed(Minecraft mc) {
-        if (mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer) {
-            if (closeWait == 0) mc.thePlayer.closeScreen();
+    State checkScreenClosed(boolean screenOpen, Runnable closeAction) {
+        if (screenOpen) {
+            if (closeWait == 0 && closeAction != null) closeAction.run();
             return ++closeWait > MAX_WAIT_TICKS ? State.TIMED_OUT : State.WAITING;
         }
         closeWait = 0;
         return State.CLEAR;
+    }
+
+    State waitScreenClosed(Minecraft mc) {
+        boolean open = mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer;
+        return checkScreenClosed(open, () -> mc.thePlayer.closeScreen());
     }
 
     void reset() {

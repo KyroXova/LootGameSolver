@@ -31,8 +31,10 @@ public final class StorageDepositCoordinator {
     private int bogoWait;
     private int bogoSettle;
     private int bogoCooldown;
+    private int bogoThrottleRetries;
     private int bogoFreeBefore;
     private boolean bogoAttemptedThisPass;
+    private java.util.List<net.minecraft.item.ItemStack> bogoBeforeStacks;
 
     public StorageDepositCoordinator(String[] targets, InventoryBaseline baseline) {
         this.targets = targets.clone();
@@ -106,11 +108,13 @@ public final class StorageDepositCoordinator {
     private boolean startBogoFallback(Minecraft mc) {
         if (mc.currentScreen != null) return false;
         bogoFreeBefore = countFreeInventorySlots(mc);
+        bogoBeforeStacks = snapshotMovableStacks(mc);
         bogoWait = 0;
         bogoSettle = 0;
         bogo = new BogoDropOffBridge.Session();
         if (bogo.start()) return true;
         bogo = null;
+        bogoBeforeStacks = null;
         return false;
     }
 
@@ -123,17 +127,22 @@ public final class StorageDepositCoordinator {
         if (response < 0) {
             bogo.close();
             bogo = null;
+            bogoBeforeStacks = null;
+            if (++bogoThrottleRetries > 3) return fail(mc);
             bogoCooldown = 40;
             return Result.WORKING;
         }
         if (++bogoWait > 200) {
             bogo.close();
             bogo = null;
+            bogoBeforeStacks = null;
             return fail(mc);
         }
         if (response == 0 || ++bogoSettle < 5) return Result.WORKING;
         bogo.close();
         bogo = null;
+        bogoThrottleRetries = 0;
+        reconcileBogoDepositedLedger(mc);
         int freeAfter = countFreeInventorySlots(mc);
         boolean movableLeft = VerifiedStorageTransfer.hasMovable(mc, ledger, baseline);
         if (!movableLeft && ledger.empty()) {
@@ -153,6 +162,42 @@ public final class StorageDepositCoordinator {
             return Result.WORKING;
         }
         return fail(mc);
+    }
+
+    private java.util.List<net.minecraft.item.ItemStack> snapshotMovableStacks(Minecraft mc) {
+        java.util.List<net.minecraft.item.ItemStack> snapshot = new java.util.ArrayList<net.minecraft.item.ItemStack>();
+        int reserve = TrashCleanup.findBuildingReserveSlot(mc);
+        for (int i = 9; i < 36; i++) {
+            net.minecraft.item.ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
+            if (VerifiedStorageTransfer.movable(i, stack, reserve, ledger, baseline)) snapshot.add(stack.copy());
+        }
+        return snapshot;
+    }
+
+    private void reconcileBogoDepositedLedger(Minecraft mc) {
+        if (bogoBeforeStacks == null) return;
+        java.util.List<net.minecraft.item.ItemStack> after = snapshotMovableStacks(mc);
+        java.util.List<net.minecraft.item.ItemStack> unique = new java.util.ArrayList<net.minecraft.item.ItemStack>();
+        for (net.minecraft.item.ItemStack stack : bogoBeforeStacks) {
+            if (!VerifiedStorageTransfer.containsItemType(unique, stack)) unique.add(stack);
+        }
+        for (net.minecraft.item.ItemStack type : unique) {
+            int beforeCount = sumMatching(bogoBeforeStacks, type);
+            int afterCount = sumMatching(after, type);
+            int removed = beforeCount - afterCount;
+            if (removed > 0) ledger.deposited(type, removed);
+        }
+        bogoBeforeStacks = null;
+    }
+
+    private static int sumMatching(java.util.List<net.minecraft.item.ItemStack> stacks,
+        net.minecraft.item.ItemStack type) {
+        int total = 0;
+        for (net.minecraft.item.ItemStack stack : stacks) {
+            if (stack.isItemEqual(type) && net.minecraft.item.ItemStack.areItemStackTagsEqual(stack, type))
+                total += stack.stackSize;
+        }
+        return total;
     }
 
     private static int countFreeInventorySlots(Minecraft mc) {

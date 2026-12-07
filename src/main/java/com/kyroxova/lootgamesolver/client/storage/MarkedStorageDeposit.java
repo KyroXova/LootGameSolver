@@ -62,16 +62,10 @@ public final class MarkedStorageDeposit {
     }
 
     public Result tick(Minecraft mc) {
-        if (mc == null || mc.thePlayer == null || mc.theWorld != world || mc.playerController == null)
-            return Result.FAILED;
-        StorageScreenWait.State hurt = screenWait.checkHurt(mc);
-        if (hurt != StorageScreenWait.State.CLEAR)
-            return hurt == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        if (transfer == null) {
-            StorageScreenWait.State cursor = screenWait.waitCursorClear(mc);
-            if (cursor != StorageScreenWait.State.CLEAR)
-                return cursor == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
-        }
+        if (mc == null || mc.theWorld != world) return Result.FAILED;
+        StorageScreenWait.State ready = screenWait.checkPreconditions(mc, transfer == null);
+        if (ready != StorageScreenWait.State.CLEAR)
+            return ready == StorageScreenWait.State.WAITING ? Result.WORKING : Result.FAILED;
         if (approach != null) {
             Result approachResult = tickApproach(mc);
             if (approachResult != null) return approachResult;
@@ -206,19 +200,26 @@ public final class MarkedStorageDeposit {
         }
         if (target.entity != null || mc.thePlayer.isSneaking()) return -1;
         for (int i = 0; i < 9; i++) {
-            net.minecraft.item.ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-            if (stack != null && (stack.getItem()
-                .getClass() == net.minecraft.item.Item.class
-                || stack.getItem()
-                    .getClass() == net.minecraft.item.ItemBlock.class))
-                return i;
+            if (isSafeChestOpener(mc.thePlayer.inventory.getStackInSlot(i))) return i;
         }
-        return selectFallbackHotbarSlot(mc.thePlayer.inventory.currentItem, mc.thePlayer.isSneaking());
+        return -1;
     }
 
-    public static int selectFallbackHotbarSlot(int currentItem, boolean sneaking) {
-        if (sneaking) return -1;
-        return currentItem >= 0 && currentItem < 9 ? currentItem : 0;
+    public static boolean isSafeChestOpener(ItemStack stack) {
+        if (stack == null) return true;
+        if (stack.getItem() == null || stack.isItemStackDamageable() || InventoryProtection.bag(stack)) return false;
+        net.minecraft.item.Item item = stack.getItem();
+        if (item instanceof net.minecraft.item.ItemTool || item instanceof net.minecraft.item.ItemSword
+            || item instanceof net.minecraft.item.ItemHoe
+            || item instanceof net.minecraft.item.ItemBow
+            || item instanceof net.minecraft.item.ItemBucket
+            || item instanceof net.minecraft.item.ItemBucketMilk) return false;
+        String name = item.getClass()
+            .getName()
+            .toLowerCase(java.util.Locale.ROOT);
+        if (name.contains("wrench") || name.contains("crowbar") || name.contains("screwdriver")) return false;
+        return item.getClass() == net.minecraft.item.Item.class || item.getClass() == net.minecraft.item.ItemBlock.class
+            || item instanceof net.minecraft.item.ItemFood;
     }
 
     private Result tryOpenTarget(Minecraft mc, int bestIndex, StorageTarget target, IInventory candidate, double[] pos,
