@@ -38,6 +38,7 @@ public final class BaritoneTransitCoordinator {
     private int searchStallTicks;
     private double searchLastX, searchLastY, searchLastZ;
     private int preRouteFailures;
+    private int surfaceExitAttempts;
     private int[] surfaceGoal;
     private net.minecraft.tileentity.TileEntity surfaceResumeTarget;
     public boolean returnSolved;
@@ -77,6 +78,7 @@ public final class BaritoneTransitCoordinator {
         structureWait = 0;
         searchStallTicks = 0;
         preRouteFailures = 0;
+        surfaceExitAttempts = 0;
         surfaceGoal = null;
         surfaceResumeTarget = null;
         returnSolved = false;
@@ -130,10 +132,16 @@ public final class BaritoneTransitCoordinator {
     }
 
     public boolean beginSurfaceExitForTarget(Minecraft mc, Explorer explorer) {
+        if (!canRetrySurfaceExitForTarget(surfaceExitAttempts)) return false;
         net.minecraft.tileentity.TileEntity savedTarget = explorer == null ? null : explorer.target;
         if (!beginSurfaceExit(mc, explorer, false)) return false;
+        surfaceExitAttempts++;
         surfaceResumeTarget = savedTarget;
         return true;
+    }
+
+    public static boolean canRetrySurfaceExitForTarget(int attempts) {
+        return attempts < 2;
     }
 
     public static boolean isAtOpenSurface(World world, int x, int y, int z) {

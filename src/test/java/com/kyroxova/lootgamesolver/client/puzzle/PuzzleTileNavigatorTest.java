@@ -57,5 +57,11 @@ public class PuzzleTileNavigatorTest {
         assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, false, true, false));
         assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, false, false, true));
         assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(false, false, false, false));
+        assertTrue(ClientHooks.shouldTickActivePackerOnOpenScreen(true, false));
+        assertFalse(ClientHooks.shouldTickActivePackerOnOpenScreen(true, true));
+        assertFalse(ClientHooks.shouldTickActivePackerOnOpenScreen(false, false));
+        PuzzleTileNavigator activeNav = new PuzzleTileNavigator();
+        ClientHooks.stopPuzzleNavigationForStorage(activeNav);
+        assertFalse(activeNav.moving());
     }
 }

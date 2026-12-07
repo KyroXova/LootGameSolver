@@ -189,6 +189,12 @@ public final class ClientHooks {
         }
         if (tryStartInventoryMaintenance(mc)) return;
         if (mc.currentScreen != null) {
+            if (shouldTickActivePackerOnOpenScreen(preLootPacker.active(), rewardReturnPending)) {
+                preLootPacker.tick(mc, null);
+                if (exploration != null) exploration.setAutomationStatus(preLootPacker.status());
+                if (!preLootPacker.active()) session.clearInventorySpaceNeeded();
+                return;
+            }
             pauseForOpenScreen();
             return;
         }
@@ -668,6 +674,8 @@ public final class ClientHooks {
             checkpoint.center = center.clone();
             checkpoint.game = session.getGame();
             rewardCenter = checkpoint.center.clone();
+            stopPuzzleNavigationForStorage(tileNavigator);
+            releaseMovementKeys(mc);
             if (startStorageRecovery(mc, checkpoint)) {
                 resumePuzzleAfterStorage = true;
                 puzzleSpacePackingAttempted = false;
@@ -677,6 +685,14 @@ public final class ClientHooks {
             }
         }
         return false;
+    }
+
+    public static void stopPuzzleNavigationForStorage(PuzzleTileNavigator navigator) {
+        if (navigator != null) navigator.stop();
+    }
+
+    public static boolean shouldTickActivePackerOnOpenScreen(boolean packerActive, boolean rewardReturnPending) {
+        return packerActive && !rewardReturnPending;
     }
 
     public static boolean shouldTriggerStorageForPuzzleSpace(boolean sessionNeedsSpace, boolean packerActive,

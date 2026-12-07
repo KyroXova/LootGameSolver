@@ -56,5 +56,8 @@ public class NavigationSurfacePolicyTest {
         assertFalse(ExplorerTransitCoordinator.shouldExitToSurfaceBeforeStructure(false, false, 10.0D));
         assertTrue(BaritoneTransitCoordinator.hasEnoughOpenSurfaceNeighbors(2));
         assertFalse(BaritoneTransitCoordinator.hasEnoughOpenSurfaceNeighbors(1));
+        assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(0));
+        assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(1));
+        assertFalse(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(2));
     }
 }
