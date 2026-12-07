@@ -390,22 +390,26 @@ public class Explorer {
         baritoneCoordinator.reset();
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int z = (int) Math.floor(mc.thePlayer.posZ);
-        if (solved && BaritoneTransitCoordinator
-            .needsSurfaceExit(insideDungeonRoom(mc), mc.theWorld.canBlockSeeTheSky(x, y, z))) {
+        if (solved && shouldPreferBaritoneSurfaceExit(insideDungeonRoom(mc), mc.theWorld.canBlockSeeTheSky(x, y, z))) {
             route.clear();
             returning = false;
             digging = false;
             returnDigging = false;
+            if (baritoneCoordinator.beginSurfaceExit(mc, this, true)) {
+                return;
+            }
             if (insideDungeonRoom(mc) && startRoomExitSearch(mc)) {
                 return;
             }
-            if (!baritoneCoordinator.beginSurfaceExit(mc, this)) {
-                if (LootGameSolverConfig.staircaseEnabled && beginDiggingToSurface(mc)) return;
-                stop(mc, "No safe surface destination found");
-            }
+            if (LootGameSolverConfig.staircaseEnabled && beginDiggingToSurface(mc)) return;
+            stop(mc, "No safe surface destination found");
             return;
         }
         continueProgressiveSearch(mc, solved);
+    }
+
+    public static boolean shouldPreferBaritoneSurfaceExit(boolean insideRoom, boolean canSeeSky) {
+        return BaritoneTransitCoordinator.needsSurfaceExit(insideRoom, canSeeSky);
     }
 
     public void retryExitLater(Minecraft mc) {

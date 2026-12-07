@@ -16,9 +16,12 @@ import com.kyroxova.lootgamesolver.explorer.trail.FoliagePolicy;
 
 public class ExplorerRouteNavigator {
 
+    private int chestPitJumpTicks;
+
     public boolean handleReturnAndExitRecovery(Minecraft mc, Explorer explorer) {
         if (handleSurfaceExitArrival(mc, explorer) || handleChestPitEscapeComplete(mc, explorer)) return true;
         if (explorer.returning && isRewardChestPit(mc) && jumpOutOfRewardPit(mc, explorer)) return true;
+        chestPitJumpTicks = 0;
         if (explorer.exitRecoveryTicks > 0) {
             if (--explorer.exitRecoveryTicks == 0) startOpenExitRecoverySearch(mc, explorer);
             return true;
@@ -517,6 +520,10 @@ public class ExplorerRouteNavigator {
 
     public boolean jumpOutOfRewardPit(Minecraft mc, Explorer explorer) {
         if (explorer.navigationInput == null || mc.thePlayer == null || mc.theWorld == null) return false;
+        if (++chestPitJumpTicks > 40) {
+            chestPitJumpTicks = 0;
+            return false;
+        }
         int x = (int) Math.floor(mc.thePlayer.posX), y = (int) Math.floor(mc.thePlayer.boundingBox.minY);
         int z = (int) Math.floor(mc.thePlayer.posZ);
         int nearest = explorer.trail.points.nearestIndex(x, y, z, 128);

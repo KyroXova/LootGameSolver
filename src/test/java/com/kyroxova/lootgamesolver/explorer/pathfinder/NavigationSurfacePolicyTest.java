@@ -59,5 +59,8 @@ public class NavigationSurfacePolicyTest {
         assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(0));
         assertTrue(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(1));
         assertFalse(BaritoneTransitCoordinator.canRetrySurfaceExitForTarget(2));
+        assertTrue(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(true, false));
+        assertTrue(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(false, false));
+        assertFalse(com.kyroxova.lootgamesolver.explorer.Explorer.shouldPreferBaritoneSurfaceExit(false, true));
     }
 }

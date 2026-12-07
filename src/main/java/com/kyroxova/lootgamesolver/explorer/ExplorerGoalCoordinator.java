@@ -221,6 +221,18 @@ public class ExplorerGoalCoordinator {
             handleEmptyReturning(mc, explorer);
             return;
         }
+        if (explorer.target == null && !explorer.searching && !explorer.digging) {
+            int px = (int) Math.floor(mc.thePlayer.posX);
+            int py = (int) Math.floor(mc.thePlayer.boundingBox.minY);
+            int pz = (int) Math.floor(mc.thePlayer.posZ);
+            if (!com.kyroxova.lootgamesolver.explorer.pathfinder.BaritoneTransitCoordinator
+                .isAtOpenSurface(mc.theWorld, px, py, pz)
+                && explorer.baritoneCoordinator.beginSurfaceExit(mc, explorer, false)) {
+                return;
+            }
+            explorer.continueProgressiveSearch(mc, false);
+            return;
+        }
         handleEmptyApproachOrSearch(mc, explorer);
     }
 
