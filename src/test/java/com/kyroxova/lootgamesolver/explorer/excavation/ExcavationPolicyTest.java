@@ -51,4 +51,11 @@ public class ExcavationPolicyTest {
         assertFalse(ExcavationPolicy.beside(-2, 7, -2, 7));
         assertFalse(ExcavationPolicy.beside(-2, 7, -1, 8));
     }
+
+    @Test
+    public void centeredOnBlockRequiresSymmetricXAndZCentering() {
+        assertTrue(ExcavationPlanner.centeredOnBlock(10.5D, -4.5D, 10, -5));
+        assertFalse(ExcavationPlanner.centeredOnBlock(10.5D, -4.8D, 10, -5));
+        assertFalse(ExcavationPlanner.centeredOnBlock(10.8D, -4.5D, 10, -5));
+    }
 }
