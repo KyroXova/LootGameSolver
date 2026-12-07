@@ -537,13 +537,14 @@ public final class ClientHooks {
             || (!autoPuzzle.isIdle() && autoPuzzle.getState() != AutoPuzzleCoordinator.State.FAILED)
             || session.isActive()
             || rewardLooterCooldown != 0
-            || mc.thePlayer.ticksExisted % 20 != 0) return false;
-        boolean insideOrFailed = exploration.inDungeonRoom(mc)
+            || mc.thePlayer.ticksExisted % 5 != 0) return false;
+        int[] verifiedRoom = exploration.verifiedRoomCenter(mc);
+        boolean insideOrFailed = exploration.inDungeonRoom(mc) || verifiedRoom != null
             || (explorationDriven && autoPuzzle.getState() == AutoPuzzleCoordinator.State.FAILED
                 && autoPuzzle.getRewardCenter() != null);
         if (!insideOrFailed) return false;
 
-        int[] anchor = exploration.verifiedRoomCenter(mc);
+        int[] anchor = verifiedRoom;
         if (anchor == null && autoPuzzle.getState() == AutoPuzzleCoordinator.State.FAILED)
             anchor = autoPuzzle.getRewardCenter();
         int[] cluster = nearbyRewardCenter(mc, anchor);
@@ -587,18 +588,39 @@ public final class ClientHooks {
         }
         autoPuzzle.checkSolvingStage(mc, puzzleBridge, exploration, session, puzzleCompletion, tileNavigator);
         detectCounter++;
-        if (session.isActive() || detectCounter % 20 == 0) session.tick(!tileNavigator.moving());
+        if (session.isActive() || detectCounter % 20 == 0)
+            session.tick(shouldAllowInteraction(tileNavigator.moving(), session.requiresSneak()));
         autoPuzzle.tick(mc, puzzleBridge, exploration, session, puzzleCompletion, rewardLooter, this);
 
         if (exploration == null) return;
-        boolean watchingRoom = !session.isActive() && !rewardReturnPending
-            && (exploration.navigating() || (explorationDriven && !autoPuzzle.isIdle()));
+        boolean exitingOrReturning = exploration.returning || exploration.baritoneCoordinator.surfaceMove
+            || exploration.baritoneCoordinator.returnMove
+            || exploration.roomExit.planning
+            || exploration.roomExit.crossing;
+        boolean watchingRoom = shouldWatchRoom(
+            session.isActive(),
+            rewardReturnPending,
+            exitingOrReturning,
+            exploration.navigating(),
+            explorationDriven,
+            autoPuzzle.isIdle());
         int[] room = watchingRoom ? exploration.verifiedRoomCenter(mc) : null;
         RoomOpenWatchdog.Action recovery = roomOpenWatchdog.tick(room, watchingRoom);
         if (room != null && (recovery == RoomOpenWatchdog.Action.RETRY || autoPuzzle.isIdle()))
             exploration.setAutomationStatus(roomOpenWatchdog.status());
         if (recovery == RoomOpenWatchdog.Action.WAIT) return;
         handleRoomOpenRecovery(mc, room, recovery);
+    }
+
+    public static boolean shouldAllowInteraction(boolean navigatorMoving, boolean requiresSneak) {
+        return !navigatorMoving || !requiresSneak;
+    }
+
+    public static boolean shouldWatchRoom(boolean sessionActive, boolean rewardReturnPending,
+        boolean exitingOrReturning, boolean navigating, boolean explorationDriven, boolean autoPuzzleIdle) {
+        return !sessionActive && !rewardReturnPending
+            && !exitingOrReturning
+            && (navigating || (explorationDriven && !autoPuzzleIdle));
     }
 
     private void handleRoomOpenRecovery(Minecraft mc, int[] room, RoomOpenWatchdog.Action recovery) {
@@ -622,8 +644,12 @@ public final class ClientHooks {
         int[] master = puzzleBridge.nearbyMasterBlock(room);
         int[] floor = puzzleBridge.nearbyFloorActivator();
         Object game = puzzleBridge.nearbyGame(true);
-        int[] center = master != null ? master
-            : (floor != null ? floor : (game == null ? room : puzzleBridge.gameCenter(game)));
+        if (master == null && floor == null && game == null) {
+            roomOpenWatchdog.reset();
+            autoPuzzle.reset();
+            return;
+        }
+        int[] center = master != null ? master : (floor != null ? floor : puzzleBridge.gameCenter(game));
         exploration.stop(mc, "Retrying room puzzle");
         explorationDriven = true;
         autoPuzzle.startManual(center != null ? center : room, floor, mc.theWorld, puzzleCompletion);
