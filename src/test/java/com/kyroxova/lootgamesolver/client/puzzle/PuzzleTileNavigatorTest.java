@@ -52,5 +52,10 @@ public class PuzzleTileNavigatorTest {
         assertFalse(ClientHooks.shouldAllowInteraction(true, true));
         assertTrue(ClientHooks.shouldAllowInteraction(false, true));
         assertTrue(ClientHooks.shouldAllowInteraction(false, false));
+        assertTrue(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, false, false, false));
+        assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, true, false, false));
+        assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, false, true, false));
+        assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(true, false, false, true));
+        assertFalse(ClientHooks.shouldTriggerStorageForPuzzleSpace(false, false, false, false));
     }
 }

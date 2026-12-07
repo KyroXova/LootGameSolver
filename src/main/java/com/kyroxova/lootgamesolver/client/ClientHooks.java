@@ -68,6 +68,8 @@ public final class ClientHooks {
     private final MinedDropTracker minedDrops = new MinedDropTracker();
     private MinedDropStore minedDropStore;
     public StorageRecoveryController storageRecovery;
+    private boolean resumePuzzleAfterStorage;
+    private boolean puzzleSpacePackingAttempted;
     private boolean storageResumeChecked;
     private int storageResumeWait;
     public boolean rewardReturnPending;
@@ -204,6 +206,18 @@ public final class ClientHooks {
         storageRecovery = null;
         puzzleWorld = mc.theWorld;
         if (result == StorageRecoveryController.Result.RETURNED && mc.theWorld != null && mc.thePlayer != null) {
+            if (resumePuzzleAfterStorage) {
+                resumePuzzleAfterStorage = false;
+                rewardCenter = checkpoint.center.clone();
+                rewardPreCleanupPending = false;
+                rewardReturnPending = false;
+                explorationDriven = exploration != null;
+                autoPuzzle.startManual(checkpoint.center.clone(), null, mc.theWorld, puzzleCompletion);
+                mc.thePlayer.addChatMessage(
+                    new net.minecraft.util.ChatComponentText(
+                        "\u00a7a[LootGameSolver] Storage trip complete; resuming puzzle."));
+                return;
+            }
             rewardCenter = checkpoint.center.clone();
             rewardLooter.start(mc, rewardCenter, checkpoint.game);
             rewardPreCleanupPending = false;
@@ -214,6 +228,7 @@ public final class ClientHooks {
                     "\u00a7a[LootGameSolver] Storage trip complete; resuming saved rewards."));
             return;
         }
+        resumePuzzleAfterStorage = false;
         rewardReturnPending = false;
         rewardPreCleanupPending = false;
         if (mc.thePlayer == null) return;
@@ -590,6 +605,7 @@ public final class ClientHooks {
         detectCounter++;
         if (session.isActive() || detectCounter % 20 == 0)
             session.tick(shouldAllowInteraction(tileNavigator.moving(), session.requiresSneak()));
+        if (handleSolverInventorySpace(mc)) return;
         autoPuzzle.tick(mc, puzzleBridge, exploration, session, puzzleCompletion, rewardLooter, this);
 
         if (exploration == null) return;
@@ -610,6 +626,62 @@ public final class ClientHooks {
             exploration.setAutomationStatus(roomOpenWatchdog.status());
         if (recovery == RoomOpenWatchdog.Action.WAIT) return;
         handleRoomOpenRecovery(mc, room, recovery);
+    }
+
+    private boolean handleSolverInventorySpace(Minecraft mc) {
+        if (!session.isActive() || !session.needsInventorySpace() || storageRecovery != null) {
+            puzzleSpacePackingAttempted = false;
+            return false;
+        }
+        if (preLootPacker.active()) {
+            preLootPacker.tick(mc, null);
+            if (exploration != null) exploration.setAutomationStatus(preLootPacker.status());
+            if (!preLootPacker.active()) session.clearInventorySpaceNeeded();
+            return true;
+        }
+        if (mc.currentScreen != null) return false;
+        trashCleanup.clearCooldown();
+        if ((trashCleanup.active() || trashCleanup.shouldClean(mc)) && trashCleanup.tick(mc, true)) {
+            if (exploration != null) exploration.setAutomationStatus(trashCleanup.status());
+            return true;
+        }
+        if (!puzzleSpacePackingAttempted) {
+            puzzleSpacePackingAttempted = true;
+            ensureInventoryBaseline(mc);
+            preLootPacker.setBaseline(inventoryBaseline);
+            if (preLootPacker.startInventoryPacking(mc)) {
+                if (exploration != null) exploration.setAutomationStatus("Packing inventory for puzzle");
+                return true;
+            }
+        }
+        if (shouldTriggerStorageForPuzzleSpace(
+            session.needsInventorySpace(),
+            preLootPacker.active(),
+            trashCleanup.active(),
+            mc.currentScreen != null)) {
+            PendingLootStore.Checkpoint checkpoint = new PendingLootStore.Checkpoint();
+            checkpoint.world = Explorer.worldIdentity(mc);
+            checkpoint.dimension = mc.theWorld.provider.dimensionId;
+            int[] center = autoPuzzle.getRewardCenter();
+            if (center == null) center = new int[] { (int) Math.floor(mc.thePlayer.posX),
+                (int) Math.floor(mc.thePlayer.boundingBox.minY), (int) Math.floor(mc.thePlayer.posZ) };
+            checkpoint.center = center.clone();
+            checkpoint.game = session.getGame();
+            rewardCenter = checkpoint.center.clone();
+            if (startStorageRecovery(mc, checkpoint)) {
+                resumePuzzleAfterStorage = true;
+                puzzleSpacePackingAttempted = false;
+                session.cancel("Clearing inventory at storage");
+                autoPuzzle.reset();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean shouldTriggerStorageForPuzzleSpace(boolean sessionNeedsSpace, boolean packerActive,
+        boolean trashActive, boolean screenOpen) {
+        return sessionNeedsSpace && !packerActive && !trashActive && !screenOpen;
     }
 
     public static boolean shouldAllowInteraction(boolean navigatorMoving, boolean requiresSneak) {
