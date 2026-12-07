@@ -201,9 +201,16 @@ public class ExplorerTransitCoordinator {
         if (playerY > explorer.target.yCoord + 5 || (!LootGameSolverConfig.caveMode && horizontal > 6D && canSeeSky)) {
             BaritoneNavigationBridge.Start start = explorer.baritoneNavigation
                 .startHorizontal(explorer.target.xCoord, explorer.target.zCoord);
-            if (start == BaritoneNavigationBridge.Start.STARTED || start == BaritoneNavigationBridge.Start.BUSY) {
+            if (start == BaritoneNavigationBridge.Start.STARTED) {
                 explorer.baritoneCoordinator.structureMove = true;
                 explorer.baritoneCoordinator.preRouting = true;
+                explorer.walking = true;
+                explorer.searching = false;
+                explorer.status = "Pre-routing to Puzzle";
+                return;
+            }
+            if (start == BaritoneNavigationBridge.Start.BUSY) {
+                explorer.baritoneCoordinator.beginPendingStructureHandoff(true);
                 explorer.walking = true;
                 explorer.searching = false;
                 explorer.status = "Pre-routing to Puzzle";
@@ -212,10 +219,16 @@ public class ExplorerTransitCoordinator {
         }
         BaritoneNavigationBridge.Start baritoneStart = explorer.baritoneNavigation
             .startStructureApproach(explorer.target.xCoord, explorer.target.yCoord, explorer.target.zCoord);
-        if (baritoneStart == BaritoneNavigationBridge.Start.STARTED
-            || baritoneStart == BaritoneNavigationBridge.Start.BUSY) {
+        if (baritoneStart == BaritoneNavigationBridge.Start.STARTED) {
             explorer.baritoneCoordinator.structureMove = true;
             explorer.baritoneCoordinator.preRouting = false;
+            explorer.walking = true;
+            explorer.searching = false;
+            explorer.status = "Walking to LootGame";
+            return;
+        }
+        if (baritoneStart == BaritoneNavigationBridge.Start.BUSY) {
+            explorer.baritoneCoordinator.beginPendingStructureHandoff(false);
             explorer.walking = true;
             explorer.searching = false;
             explorer.status = "Walking to LootGame";

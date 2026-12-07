@@ -168,10 +168,7 @@ public final class ExcavationPlanner {
         if (!mc.thePlayer.onGround) return ++settlingTicks <= 40;
         settlingTicks = 0;
         updateRoofEscapeAndTrail(mc, explorer, x, y, z);
-        if (!centeredOnBlock(mc.thePlayer.posX, mc.thePlayer.posZ, x, z)) {
-            explorer.singleStep(mc, x, y, z, true);
-            return true;
-        }
+        if (!ensureCenteredForStairStep(mc, explorer, x, y, z)) return true;
         if (tryClearSnowRecovery(mc, explorer, x, z)) return true;
         if (!ensureExcavationRouteReady(mc, explorer, x, y, z)) return true;
         while (!excavationRoute.isEmpty() && excavationRoute.get(0)[0] == x
@@ -186,6 +183,12 @@ public final class ExcavationPlanner {
             if (attemptStairStep(mc, explorer, next[1])) return true;
         }
         return ++excavationReplans <= 12;
+    }
+
+    private boolean ensureCenteredForStairStep(Minecraft mc, Explorer explorer, int x, int y, int z) {
+        if (centeredOnBlock(mc.thePlayer.posX, mc.thePlayer.posZ, x, z)) return true;
+        explorer.singleStep(mc, x, y, z, true);
+        return false;
     }
 
     public static boolean centeredOnBlock(double posX, double posZ, int blockX, int blockZ) {
@@ -444,10 +447,7 @@ public final class ExcavationPlanner {
         }
         settlingTicks = 0;
         if (!safe(mc.theWorld, x, y, z)) return false;
-        if (!centeredOnBlock(mc.thePlayer.posX, mc.thePlayer.posZ, x, z)) {
-            explorer.singleStep(mc, x, y, z, true);
-            return true;
-        }
+        if (!ensureCenteredForStairStep(mc, explorer, x, y, z)) return true;
         resolveStairDirection(explorer, x, z);
         int nx = x + stairX, nz = z + stairZ;
         if (!ExcavationPolicy.beside(x, z, nx, nz)) return false;

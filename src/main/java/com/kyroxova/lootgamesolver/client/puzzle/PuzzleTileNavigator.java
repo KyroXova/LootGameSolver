@@ -77,11 +77,16 @@ public final class PuzzleTileNavigator {
             .stepRotation(mc.thePlayer.rotationYaw, targetYaw, 35.0F);
         mc.thePlayer.rotationPitch = com.kyroxova.lootgamesolver.client.AimHelper
             .stepRotation(mc.thePlayer.rotationPitch, targetPitch, 25.0F);
-        double speed = 0.30D;
-        mc.thePlayer.motionX = (dx / distXZ) * speed;
-        mc.thePlayer.motionZ = (dz / distXZ) * speed;
-        mc.thePlayer.setSprinting(true);
-        if (mc.thePlayer.isCollidedHorizontally && mc.thePlayer.onGround && hasHeadroom(mc)) mc.thePlayer.jump();
+        if (distXZ <= 0.05D) {
+            mc.thePlayer.motionX = 0.0D;
+            mc.thePlayer.motionZ = 0.0D;
+        } else {
+            double speed = 0.30D;
+            mc.thePlayer.motionX = (dx / distXZ) * speed;
+            mc.thePlayer.motionZ = (dz / distXZ) * speed;
+            mc.thePlayer.setSprinting(true);
+            if (mc.thePlayer.isCollidedHorizontally && mc.thePlayer.onGround && hasHeadroom(mc)) mc.thePlayer.jump();
+        }
         directMoving = true;
     }
 

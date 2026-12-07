@@ -33,6 +33,8 @@ public final class BaritoneTransitCoordinator {
     private double surfaceLastX, surfaceLastY, surfaceLastZ;
     private int structureStallTicks;
     private double structureLastX, structureLastY, structureLastZ;
+    private boolean structureWaiting;
+    private int structureWait;
     private int searchStallTicks;
     private double searchLastX, searchLastY, searchLastZ;
     private int preRouteFailures;
@@ -71,6 +73,8 @@ public final class BaritoneTransitCoordinator {
         surfaceWait = 0;
         surfaceStallTicks = 0;
         structureStallTicks = 0;
+        structureWaiting = false;
+        structureWait = 0;
         searchStallTicks = 0;
         preRouteFailures = 0;
         surfaceGoal = null;
@@ -182,6 +186,14 @@ public final class BaritoneTransitCoordinator {
         shoreGoal = goal.clone();
         shoreArrivalWait = 0;
         shoreMove = true;
+    }
+
+    public void beginPendingStructureHandoff(boolean usePreRouting) {
+        structureMove = true;
+        preRouting = usePreRouting;
+        structureWaiting = true;
+        structureWait = 0;
+        structureStallTicks = 0;
     }
 
     public boolean tick(Minecraft mc, Explorer explorer) {
@@ -558,11 +570,26 @@ public final class BaritoneTransitCoordinator {
             explorer.baritoneNavigation.stop();
             structureMove = false;
             preRouting = false;
+            structureWaiting = false;
+            structureWait = 0;
             structureStallTicks = 0;
             preRouteFailures = 0;
             explorer.stop(mc, "Arrived at LootGame; opening puzzle");
             explorer.knownStructure = arrivedAt;
             explorer.puzzleArrivalPending = true;
+        } else if (structureWaiting && explorer.target != null) {
+            BaritoneNavigationBridge.Start retry = preRouting
+                ? explorer.baritoneNavigation.startHorizontal(explorer.target.xCoord, explorer.target.zCoord)
+                : explorer.baritoneNavigation
+                    .startStructureApproach(explorer.target.xCoord, explorer.target.yCoord, explorer.target.zCoord);
+            if (retry == BaritoneNavigationBridge.Start.STARTED) {
+                structureWaiting = false;
+                structureWait = 0;
+            } else if (retry != BaritoneNavigationBridge.Start.BUSY || ++structureWait > 40) {
+                structureWaiting = false;
+                structureWait = 0;
+                recoverStalledStructureMove(mc, explorer);
+            }
         } else if (preRouting && explorer.target != null) {
             advanceStructurePreRouting(mc, explorer);
             if (structureMove && checkStructureStall(mc, explorer)) recoverStalledStructureMove(mc, explorer);
