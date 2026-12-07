@@ -36,4 +36,11 @@ public class PuzzleTileNavigatorTest {
         assertTrue(PuzzleTileNavigator.atApproachGoal(10.5, 64, -2.5, goal));
         assertFalse(PuzzleTileNavigator.atApproachGoal(10.5, 65, -2.5, goal));
     }
+
+    @Test
+    public void interactsImmediatelyWhenVisibleTileEntersReach() {
+        assertTrue(PuzzleTileNavigator.isInteractableWithinReach(3.0D, 0.5D, 1.0D, 3.8D, true));
+        assertFalse(PuzzleTileNavigator.isInteractableWithinReach(3.0D, 0.5D, 1.0D, 3.8D, false));
+        assertFalse(PuzzleTileNavigator.isInteractableWithinReach(4.0D, 0.5D, 1.0D, 3.8D, true));
+    }
 }

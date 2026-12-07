@@ -40,4 +40,11 @@ public class NavigationSurfacePolicyTest {
         assertFalse(NavigationSurfacePolicy.reachableRise(70D, 71.25D));
         assertFalse(NavigationSurfacePolicy.needsJump(70D, 71.25D));
     }
+
+    @Test
+    public void preventsJumpingUnderSolidCeilingUnlessInWater() {
+        assertTrue(ExplorerRouteFollower.canJumpWithHeadroom(true, false));
+        assertFalse(ExplorerRouteFollower.canJumpWithHeadroom(false, false));
+        assertTrue(ExplorerRouteFollower.canJumpWithHeadroom(false, true));
+    }
 }

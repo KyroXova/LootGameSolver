@@ -381,7 +381,10 @@ public final class BaritoneTransitCoordinator {
         }
         double aimDx = (searchX + 0.5D) - mc.thePlayer.posX;
         double aimDz = (searchZ + 0.5D) - mc.thePlayer.posZ;
-        explorer.look((float) (Math.atan2(aimDz, aimDx) * 180D / Math.PI) - 90F, 0F);
+        if (!explorer.baritoneNavigation.isMining() && !explorer.baritoneNavigation.isBreaking()
+            && explorer.baritoneNavigation.state() != BaritoneNavigationBridge.State.RUNNING) {
+            explorer.look((float) (Math.atan2(aimDz, aimDx) * 180D / Math.PI) - 90F, 0F);
+        }
         if (!searchHandoff && ++searchTicks % 10 == 0) {
             explorer.scan(mc);
             if (explorer.target != null) {
