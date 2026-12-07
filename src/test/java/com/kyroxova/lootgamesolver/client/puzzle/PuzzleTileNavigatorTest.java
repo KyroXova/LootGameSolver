@@ -5,6 +5,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.kyroxova.lootgamesolver.client.ClientHooks;
+
 public class PuzzleTileNavigatorTest {
 
     @org.junit.Test
@@ -42,5 +44,13 @@ public class PuzzleTileNavigatorTest {
         assertTrue(PuzzleTileNavigator.isInteractableWithinReach(3.0D, 0.5D, 1.0D, 3.8D, true));
         assertFalse(PuzzleTileNavigator.isInteractableWithinReach(3.0D, 0.5D, 1.0D, 3.8D, false));
         assertFalse(PuzzleTileNavigator.isInteractableWithinReach(4.0D, 0.5D, 1.0D, 3.8D, true));
+    }
+
+    @Test
+    public void allowsInteractionWhileMovingUnlessSneakIsRequired() {
+        assertTrue(ClientHooks.shouldAllowInteraction(true, false));
+        assertFalse(ClientHooks.shouldAllowInteraction(true, true));
+        assertTrue(ClientHooks.shouldAllowInteraction(false, true));
+        assertTrue(ClientHooks.shouldAllowInteraction(false, false));
     }
 }

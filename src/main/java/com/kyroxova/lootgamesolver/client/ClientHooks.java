@@ -588,7 +588,8 @@ public final class ClientHooks {
         }
         autoPuzzle.checkSolvingStage(mc, puzzleBridge, exploration, session, puzzleCompletion, tileNavigator);
         detectCounter++;
-        if (session.isActive() || detectCounter % 20 == 0) session.tick(!tileNavigator.moving());
+        if (session.isActive() || detectCounter % 20 == 0)
+            session.tick(shouldAllowInteraction(tileNavigator.moving(), session.requiresSneak()));
         autoPuzzle.tick(mc, puzzleBridge, exploration, session, puzzleCompletion, rewardLooter, this);
 
         if (exploration == null) return;
@@ -609,6 +610,10 @@ public final class ClientHooks {
             exploration.setAutomationStatus(roomOpenWatchdog.status());
         if (recovery == RoomOpenWatchdog.Action.WAIT) return;
         handleRoomOpenRecovery(mc, room, recovery);
+    }
+
+    public static boolean shouldAllowInteraction(boolean navigatorMoving, boolean requiresSneak) {
+        return !navigatorMoving || !requiresSneak;
     }
 
     public static boolean shouldWatchRoom(boolean sessionActive, boolean rewardReturnPending,
