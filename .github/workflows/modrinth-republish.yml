@@ -1,0 +1,93 @@
+name: Republish Modrinth
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth-republish
+  cancel-in-progress: false
+
+jobs:
+  publish-modrinth:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      release_commit_sha: ${{ steps.meta.outputs.release_commit_sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Record source commit
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          MOD_VERSION=$(sed -n 's/^[[:space:]]*modVersion[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d ' \r\n')
+          if [[ "$MOD_VERSION" == *-snapshot || "$MOD_VERSION" == *-pre ]]; then
+            echo "Refusing Modrinth-only publication for prerelease version: $MOD_VERSION" >&2
+            exit 1
+          fi
+          echo "release_commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Determine JDK versions
+        id: list-jdk-versions
+        shell: bash
+        run: |
+          (
+            echo 'java-versions<<EOF'
+            echo 8
+            echo 17
+            echo 21
+            if [[ -f gradle/gradle-daemon-jvm.properties ]]; then
+              yq -pprops -oprops '.toolchainVersion' gradle/gradle-daemon-jvm.properties
+            fi
+            echo EOF
+          ) | tee -a "${GITHUB_OUTPUT}"
+
+      - name: Set up JDK versions
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ steps.list-jdk-versions.outputs.java-versions }}
+          distribution: 'zulu'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup workspace
+        run: ./gradlew setupCIWorkspace
+
+      - name: Obtain Baritone jar for bundled release
+        id: baritone
+        uses: ./.github/actions/build-baritone
+
+      - name: Prepare changelog environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          NOTES=$(sed -n 's/^[[:space:]]*releaseChangelog[[:space:]]*=[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' gradle.properties | tr -d '\r')
+          test -s "$NOTES"
+          echo "CHANGELOG_FILE=$GITHUB_WORKSPACE/$NOTES" >> "$GITHUB_ENV"
+
+      - name: Publish to Modrinth
+        run: |
+          test -n "$MODRINTH_TOKEN" || { echo "Missing MODRINTH_TOKEN secret"; exit 1; }
+          ./gradlew modrinth -Pmodrinth=true -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+
+  sync-modrinth-description:
+    needs: publish-modrinth
+    uses: ./.github/workflows/sync-modrinth-description.yml
+    with:
+      release_commit: ${{ needs.publish-modrinth.outputs.release_commit_sha }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

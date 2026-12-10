@@ -4,12 +4,6 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-    inputs:
-      modrinth_only:
-        description: 'Skip GitHub Release and CurseForge and publish only to Modrinth'
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -69,13 +63,8 @@ jobs:
           GITHUB_RELEASE_EXISTS="false"
           if RELEASE_RESULT=$(gh api "repos/${{ github.repository }}/releases/tags/$TARGET_TAG" 2>&1); then
             GITHUB_RELEASE_EXISTS="true"
-            if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.modrinth_only }}" == "true" ]]; then
-              SHOULD_RELEASE="true"
-              echo "Release $TARGET_TAG already exists; running Modrinth-only publication."
-            else
-              SHOULD_RELEASE="false"
-              echo "Release $TARGET_TAG already exists; skipping duplicate publication."
-            fi
+            SHOULD_RELEASE="false"
+            echo "Release $TARGET_TAG already exists; skipping duplicate publication."
           elif [[ "$RELEASE_RESULT" != *"HTTP 404"* ]]; then
             echo "Could not verify the GitHub release: $RELEASE_RESULT" >&2
             exit 1
@@ -175,7 +164,7 @@ jobs:
           generate_release_notes: false
           files: ${{ steps.release-notes.outputs.jar }}
       - name: Publish to CurseForge
-        if: needs.check-version.outputs.is_prerelease != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.modrinth_only == true)
+        if: needs.check-version.outputs.is_prerelease != 'true'
         run: |
           test -n "$CURSEFORGE_TOKEN" || { echo "Missing CURSEFORGE_TOKEN secret"; exit 1; }
           ./gradlew publishCurseforge -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
@@ -191,7 +180,7 @@ jobs:
 
   sync-description:
     needs: [check-version, release]
-    if: needs.check-version.outputs.is_prerelease != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.modrinth_only == true)
+    if: needs.check-version.outputs.is_prerelease != 'true'
     uses: ./.github/workflows/sync-curseforge-description.yml
     with:
       release_commit: ${{ needs.check-version.outputs.release_commit_sha }}
