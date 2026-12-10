@@ -1,4 +1,4 @@
-name: Republish Modrinth
+name: Publish Modrinth
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: modrinth-republish
+  group: publish-modrinth
   cancel-in-progress: false
 
 jobs:
   publish-modrinth:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     outputs:
       release_commit_sha: ${{ steps.meta.outputs.release_commit_sha }}
@@ -29,10 +29,13 @@ jobs:
         run: |
           set -euo pipefail
           MOD_VERSION=$(sed -n 's/^[[:space:]]*modVersion[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d ' \r\n')
+          MODRINTH_ID=$(sed -n 's/^[[:space:]]*modrinthProjectId[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d ' \r\n')
           if [[ "$MOD_VERSION" == *-snapshot || "$MOD_VERSION" == *-pre ]]; then
             echo "Refusing Modrinth-only publication for prerelease version: $MOD_VERSION" >&2
             exit 1
           fi
+          echo "mod_version=${MOD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "modrinth_id=${MODRINTH_ID}" >> "$GITHUB_OUTPUT"
           echo "release_commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Determine JDK versions
@@ -76,6 +79,26 @@ jobs:
           NOTES=$(sed -n 's/^[[:space:]]*releaseChangelog[[:space:]]*=[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' gradle.properties | tr -d '\r')
           test -s "$NOTES"
           echo "CHANGELOG_FILE=$GITHUB_WORKSPACE/$NOTES" >> "$GITHUB_ENV"
+
+      - name: Remove existing Modrinth version for current release
+        shell: bash
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MOD_VERSION: ${{ steps.meta.outputs.mod_version }}
+          MODRINTH_ID: ${{ steps.meta.outputs.modrinth_id }}
+        run: |
+          set -euo pipefail
+          test -n "$MODRINTH_TOKEN" || { echo "Missing MODRINTH_TOKEN secret"; exit 1; }
+          test -n "$MODRINTH_ID" || { echo "Missing modrinthProjectId in gradle.properties"; exit 1; }
+          VERSIONS_JSON=$(curl -fsSL -H "Authorization: ${MODRINTH_TOKEN}" \
+            "https://api.modrinth.com/v2/project/${MODRINTH_ID}/version")
+          EXISTING_IDS=$(echo "$VERSIONS_JSON" | jq -r --arg ver "$MOD_VERSION" \
+            '.[] | select(.version_number == $ver) | .id')
+          for vid in $EXISTING_IDS; do
+            echo "Deleting existing Modrinth version $vid for $MOD_VERSION"
+            curl -fsSL -X DELETE -H "Authorization: ${MODRINTH_TOKEN}" \
+              "https://api.modrinth.com/v2/version/${vid}"
+          done
 
       - name: Publish to Modrinth
         run: |
