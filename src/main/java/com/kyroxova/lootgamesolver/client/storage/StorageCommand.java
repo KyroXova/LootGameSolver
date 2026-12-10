@@ -13,6 +13,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.MovingObjectPosition;
 
 import com.kyroxova.lootgamesolver.client.ClientHooks;
+import com.kyroxova.lootgamesolver.client.ServerOptInGate;
 import com.kyroxova.lootgamesolver.config.LootGameSolverConfig;
 import com.kyroxova.lootgamesolver.explorer.Explorer;
 
@@ -85,6 +86,12 @@ public final class StorageCommand extends CommandBase {
 
     private boolean handleSimpleCommand(ICommandSender sender, String[] args, String sub, String world) {
         if ("resumeLoot".equalsIgnoreCase(sub)) {
+            if (!ServerOptInGate.isAutomationAllowed(Minecraft.getMinecraft())) {
+                reply(
+                    sender,
+                    "Automation and Baritone pathfinding are disabled on multiplayer servers unless the server opts in.");
+                return true;
+            }
             ClientHooks.requestResumeLoot();
             return true;
         }

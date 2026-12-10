@@ -174,7 +174,7 @@ jobs:
         if: needs.check-version.outputs.is_prerelease != 'true'
         run: |
           test -n "$MODRINTH_TOKEN" || { echo "Missing MODRINTH_TOKEN secret"; exit 1; }
-          ./gradlew modrinth -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
+          ./gradlew modrinth -Pmodrinth=true -PbaritoneJar="${{ steps.baritone.outputs.jar_path }}" --no-configuration-cache
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
 

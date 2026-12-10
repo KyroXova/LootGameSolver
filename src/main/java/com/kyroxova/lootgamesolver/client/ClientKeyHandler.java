@@ -60,7 +60,8 @@ public final class ClientKeyHandler {
             && mc.currentScreen == null
             && mc.thePlayer != null
             && mc.theWorld != null) {
-            triggerExploreAction(mc, hooks);
+            if (!ServerOptInGate.isAutomationAllowed(mc)) ServerOptInGate.notifyOptInRequired(mc);
+            else triggerExploreAction(mc, hooks);
         }
         boolean autoSolvePressed = isKeyJustPressed(Keybinds.toggleAutoSolve, LootGameSolverConfig.solveKey);
         if (autoSolvePressed) handleAutoSolveToggle(mc, hooks);
@@ -255,6 +256,10 @@ public final class ClientKeyHandler {
             hooks.session.cancel("Auto-Solver Stopped");
             hooks.releaseMovementKeys(mc);
             if (hooks.autoPuzzle.isSolving()) hooks.autoPuzzle.setState(AutoPuzzleCoordinator.State.FAILED);
+            return;
+        }
+        if (!hooks.session.isActive() && !ServerOptInGate.isAutomationAllowed(mc)) {
+            ServerOptInGate.notifyOptInRequired(mc);
             return;
         }
         hooks.captureInventoryBaseline(mc);
