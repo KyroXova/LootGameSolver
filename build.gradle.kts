@@ -35,9 +35,12 @@ val generateBuildFlavor by tasks.registering {
     }
 }
 sourceSets.named("main") {
-    java.srcDir(generatedFlavorDir)
+    java.srcDir(generateBuildFlavor)
 }
 tasks.named("compileJava") {
+    dependsOn(generateBuildFlavor)
+}
+tasks.matching { it.name == "sourcesJar" }.configureEach {
     dependsOn(generateBuildFlavor)
 }
 tasks.named<ProcessResources>("processResources") {
