@@ -208,6 +208,7 @@ public final class BaritoneNavigationBridge {
 
     private Start start(int x, int y, int z, int kind, boolean forbidBreaking, boolean preserveActiveGoal,
         boolean inventoryHandling, boolean surfaceOnlyEnabled) {
+        if (!ServerOptInGate.isAutomationAllowed(Minecraft.getMinecraft())) return Start.ABSENT;
         Class<?> api;
         try {
             api = Class.forName("baritone.api.BaritoneAPI");

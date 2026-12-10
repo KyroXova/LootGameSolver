@@ -32,6 +32,7 @@ public final class LootGameSolverConfig {
     public static String storageWorld = "";
     public static String[] storageTargets = new String[0];
     public static boolean storageEnabled = false;
+    public static boolean serverAllowAutomation = false;
 
     private LootGameSolverConfig() {}
 
@@ -109,6 +110,11 @@ public final class LootGameSolverConfig {
             "Minimum safety probability for a guess.");
         showOverlay = cfg.getBoolean("showOverlay", "display", showOverlay, "Show compact solver status.");
         showDebugInfo = cfg.getBoolean("showDebugInfo", "display", showDebugInfo, "Show debug information.");
+        serverAllowAutomation = cfg.getBoolean(
+            "allowAutomation",
+            "server",
+            serverAllowAutomation,
+            "Dedicated server only: send an opt-in packet allowing clients to use LootGameSolver automation.");
         if (cfg.hasChanged()) cfg.save();
     }
 

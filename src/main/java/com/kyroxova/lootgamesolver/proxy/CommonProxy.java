@@ -1,5 +1,6 @@
 package com.kyroxova.lootgamesolver.proxy;
 
+import com.kyroxova.lootgamesolver.client.OptInNetworkHandler;
 import com.kyroxova.lootgamesolver.config.LootGameSolverConfig;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -11,5 +12,7 @@ public class CommonProxy {
         LootGameSolverConfig.load(event.getSuggestedConfigurationFile());
     }
 
-    public void init(FMLInitializationEvent event) {}
+    public void init(FMLInitializationEvent event) {
+        OptInNetworkHandler.register();
+    }
 }

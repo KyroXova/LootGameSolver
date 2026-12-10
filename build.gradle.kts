@@ -8,6 +8,38 @@ version = providers.gradleProperty("modVersion").get()
 
 val releaseChangelog = layout.projectDirectory.file(providers.gradleProperty("releaseChangelog").get())
 val releaseVersion = version.toString()
+val modrinthRelease = providers.gradleProperty("modrinth")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+val generatedFlavorDir = layout.buildDirectory.dir("generated/sources/flavor/java")
+val generateBuildFlavor by tasks.registering {
+    val outputDir = generatedFlavorDir
+    val requireServerOptIn = modrinthRelease
+    inputs.property("requireServerOptIn", requireServerOptIn)
+    outputs.dir(outputDir)
+    doLast {
+        val pkgDir = outputDir.get().dir("com/kyroxova/lootgamesolver").asFile
+        pkgDir.mkdirs()
+        pkgDir.resolve("BuildFlavor.java").writeText(
+            """
+            package com.kyroxova.lootgamesolver;
+
+            public final class BuildFlavor {
+
+                public static final boolean REQUIRE_SERVER_OPT_IN = ${requireServerOptIn.get()};
+
+                private BuildFlavor() {}
+            }
+            """.trimIndent() + "\n"
+        )
+    }
+}
+sourceSets.named("main") {
+    java.srcDir(generatedFlavorDir)
+}
+tasks.named("compileJava") {
+    dependsOn(generateBuildFlavor)
+}
 tasks.named<ProcessResources>("processResources") {
     from(releaseChangelog) { into("META-INF"); rename { "CHANGELOG.md" } }
 }

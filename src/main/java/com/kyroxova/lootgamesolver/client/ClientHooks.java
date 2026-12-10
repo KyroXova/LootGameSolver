@@ -167,6 +167,10 @@ public final class ClientHooks {
         }
         Minecraft mc = Minecraft.getMinecraft();
         keyHandler.checkKeyToggles(mc, this);
+        if (mc.theWorld != null && mc.thePlayer != null && !ServerOptInGate.isAutomationAllowed(mc)) {
+            stopAllAutomationForOptInGate(mc);
+            return;
+        }
         if (automationPaused && mc.theWorld != null && mc.thePlayer != null) return;
         if (mc.theWorld == null || mc.thePlayer == null) automationPaused = false;
         if (storageRecovery != null) {
@@ -201,6 +205,27 @@ public final class ClientHooks {
         if (tickRoomDiscovery(mc)) return;
         tickPuzzleAndWatchdog(mc);
         updateMovementAndActiveTicks(mc);
+    }
+
+    private void stopAllAutomationForOptInGate(Minecraft mc) {
+        if (session.isActive()) {
+            session.cancel("Server opt-in required");
+            releaseMovementKeys(mc);
+        }
+        if (!autoPuzzle.isIdle()) {
+            puzzleCompletion.clear();
+            autoPuzzle.reset();
+        }
+        tileNavigator.stop();
+        if (storageRecovery != null) {
+            storageRecovery.cancel();
+            storageRecovery = null;
+        }
+        if (preLootPacker.active()) preLootPacker.cancel(mc);
+        if (rewardLooter.active()) rewardLooter.cancel(mc);
+        rewardReturnPending = false;
+        rewardPreCleanupPending = false;
+        if (exploration != null && exploration.navigating()) exploration.stop(mc, "Server opt-in required");
     }
 
     private void tickStorageRecovery(Minecraft mc) {
